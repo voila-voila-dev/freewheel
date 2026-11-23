@@ -8,6 +8,7 @@ Designed in KiCad, starting from Forlinx's reference carrier (OK3588J-C). Protot
 
 - [ ] Get Forlinx design files (see below)
 - [ ] Schematic, block by block (order below)
+  - [x] Power sheet, rev 0.1 (`power.kicad_sch`): ERC clean, values from datasheets, parts to confirm against JLCPCB stock
 - [ ] Placement against the enclosure
 - [ ] Layout (6 layers, impedance-controlled)
 - [ ] Review (DRC, JLCPCB DFM, a second pair of eyes)
@@ -50,19 +51,30 @@ Designed in KiCad, starting from Forlinx's reference carrier (OK3588J-C). Protot
 
 Not used: HDMI, MIPI, Ethernet, SATA, audio codec. No output port (decision 2026-11-17).
 
-## Power
+## Power (`power.kicad_sch`)
 
 ```
-USB-C PD in 1 ─ PD sink (CH224K or STUSB4500, asks 12 V, falls back to 9 V) ─┐
-                                                                            ├─ TPS2121 power mux (seamless switch) ─ hold-up caps ─ VSYS 9–12 V
-USB-C PD in 2 ─ PD sink ────────────────────────────────────────────────────┘
-VSYS ─ module (5–13 V in)
-VSYS ─ buck 3.3 V / 6 A ─ 2 modems (up to ~2.5 A peak each), SSD
-VSYS ─ buck 5 V / 3 A ─ camera + mic VBUS, fan, button pad
+USB-C in 1 ─ fuse 5 A ─ TVS SMAJ13A ─ CH224A (asks 12 V) ─ shunt 20 mΩ ─ Si4162DY + LM5050-1 (ideal diode) ─┐
+USB-C in 2 ─ fuse 5 A ─ TVS SMAJ13A ─ CH224A (asks 12 V) ─ shunt 20 mΩ ─ Si4162DY + LM5050-1 (ideal diode) ─┴─ VOR ─ shunt 20 mΩ ─ VSYS
+VSYS (9–12 V, 2× 100 µF) ─ module (5–13 V in)
+VSYS ─ TPS566231P ─ +3V3, 6 A (modems, Wi-Fi, SSD, sensors)
+VSYS ─ TPS563201  ─ +5V, 3 A (camera and mic VBUS, fan, button pad)
+INA3221 @ 0x40: ch1 input 1, ch2 input 2, ch3 system
 ```
 
-- Each input measured by the INA3221: the battery doesn't report its charge over the cable, so the box estimates it from energy drawn.
-- Alerts (50 %, 10 %) go to the phone app, no buzzer.
+| Choice | Why |
+|---|---|
+| CH224A, not CH224K | Same pinout; the K's VBUS pin is rated 13.5 V max and WCH recommends the A (32 V). Rset 24 kΩ on CFG1 = 12 V. If the bank can't do 12 V the sink stays at 5 V |
+| Ideal-diode OR (LM5050-1 + N-MOSFET) | Both banks feed VSYS; pulling one out is seamless, no switchover logic |
+| 20 mΩ shunts | INA3221 full scale 163.8 mV → 8.2 A, 2 mA resolution |
+| TPS566231P: 2.2 µH, 90.9 k / 20 k + 47 pF, 4× 22 µF | TI SLUSDQ7B table 7-2 for 3.3 V |
+| TPS563201: 3.3 µH, 54.9 k / 10 k, 2× 22 µF | TI SLVSD90B table 7-2 for 5 V |
+
+Open points:
+- `PD_GOOD1_N`, `PD_GOOD2_N`, `PWR_WARN_N`, `PWR_CRIT_N`, `I2C_PWR_*` go to module GPIO / I2C once the pinout is in; the I2C pull-up voltage must match the RK3588 I/O domain
+- `EN` of the 3.3 V buck is left open (enabled by internal pull-up); the modems get their own load switches on their sheet
+- Pick JLCPCB parts (LCSC numbers) for every line, check stock, then fill the `LCSC` field
+- Board-mounted USB-C for now; the final box may use sealed panel connectors cabled to the board
 
 ## Schematic order
 

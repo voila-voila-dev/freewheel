@@ -1,0 +1,4 @@
+(sym_lib_table
+	(version 7)
+	(lib (name "freewheel")(type "KiCad")(uri "${KIPRJMOD}/freewheel.kicad_sym")(options "")(descr "freewheel project symbols"))
+)
