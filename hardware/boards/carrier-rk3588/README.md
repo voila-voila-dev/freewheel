@@ -70,8 +70,9 @@ INA3221 @ 0x40: ch1 input 1, ch2 input 2, ch3 system
 | 20 mΩ shunts | INA3221 full scale 163.8 mV → 8.2 A, 2 mA resolution |
 | Ceramic bulk on VSYS (4× 22 µF), no tantalum | No 100 µF / 25 V tantalum in JLCPCB stock; the ideal-diode OR needs no hold-up energy |
 | TPS568230 (8 A) instead of TPS566231P | The TPS566231 footprint is missing from KiCad 10's library; the TPS568230 has one, more current for modem peaks, in stock |
-| TPS568230: 600 kHz Eco-mode (MODE 330 k / 5.1 k), 1.5 µH, 90.9 k / 20 k + 47 pF, 6× 22 µF, EN = VCC/2 | TI SLVSEY5C tables 1 and 3; EN is rated 4 V max, so it is fed from VCC (5 V) through 100 k / 100 k |
-| TPS563201: 3.3 µH, 54.9 k / 10 k, 2× 22 µF | TI SLVSD90B table 7-2 for 5 V |
+| TPS568230: 600 kHz Eco-mode (MODE 330 k / 5.1 k), 1.5 µH, 100 k / 22 k (3.33 V, Basic parts) + 47 pF, 6× 22 µF, EN = VCC/2 | TI SLVSEY5C tables 1 and 3; EN is rated 4 V max, so it is fed from VCC (5 V) through 100 k / 100 k |
+| TPS563201: 3.3 µH, 51 k + 5.1 k / 10 k (5.08 V, Basic parts), 2× 22 µF | TI SLVSD90B table 7-2 for 5 V |
+| Basic parts wherever the value allows | 6 layers force Standard assembly, where every Extended part type costs a feeder-loading fee; Promotional Extended parts are free only in Economic assembly |
 
 ### Power parts (JLCPCB, stock checked 2026-11-23)
 
@@ -95,7 +96,7 @@ INA3221 @ 0x40: ch1 input 1, ch2 input 2, ch3 system
 | 1 µF 25 V 0402 | Samsung CL05A105KA5NQNC | C52923 | 13 M | Basic |
 | 100 nF 50 V 0402 ×2 | Samsung CL05B104KB54PNC | C307331 | 20 M | Basic |
 | 100 nF 16 V 0402 ×8 | Samsung CL05B104KO5NNNC | C1525 | 33 M | Basic |
-| 47 pF C0G 0402 | Samsung CL05C470JB5NNNC | C84706 | 4 229 | Extended |
+| 47 pF C0G 0402 | FH 0402CG470J500NT | C1567 | 740 729 | Basic |
 | Resistors 0402 1 % | UniOhm 0402WGF… (10k C25744, 2k2 C25879, 100k C25741, 20k C25765: Basic; 5.1k C25905: Basic; 24k C25769, 90.9k C26989, 54.9k C11626, 330k C25778: Extended) | | > 390 k each | |
 
 Risks: the CH224A is a pre-order part (340 units, minimum 27), order it early or consign it. Values and LCSC numbers live in each symbol's `LCSC` and `MPN` fields; export the JLCPCB BOM from KiCad.
