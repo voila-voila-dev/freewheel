@@ -8,7 +8,7 @@ Designed in KiCad, starting from Forlinx's reference carrier (OK3588J-C). Protot
 
 - [ ] Get Forlinx design files (see below)
 - [ ] Schematic, block by block (order below)
-  - [x] Power sheet, rev 0.1 (`power.kicad_sch`): ERC clean, values from datasheets, parts to confirm against JLCPCB stock
+  - [x] Power sheet, rev 0.1 (`power.kicad_sch`): ERC clean, values from datasheets, every part has its LCSC number (stock checked 2026-11-23)
 - [ ] Placement against the enclosure
 - [ ] Layout (6 layers, impedance-controlled)
 - [ ] Review (DRC, JLCPCB DFM, a second pair of eyes)
@@ -56,7 +56,7 @@ Not used: HDMI, MIPI, Ethernet, SATA, audio codec. No output port (decision 2026
 ```
 USB-C in 1 ─ fuse 5 A ─ TVS SMAJ13A ─ CH224A (asks 12 V) ─ shunt 20 mΩ ─ Si4162DY + LM5050-1 (ideal diode) ─┐
 USB-C in 2 ─ fuse 5 A ─ TVS SMAJ13A ─ CH224A (asks 12 V) ─ shunt 20 mΩ ─ Si4162DY + LM5050-1 (ideal diode) ─┴─ VOR ─ shunt 20 mΩ ─ VSYS
-VSYS (9–12 V, 2× 100 µF) ─ module (5–13 V in)
+VSYS (9–12 V, 4× 22 µF) ─ module (5–13 V in)
 VSYS ─ TPS566231P ─ +3V3, 6 A (modems, Wi-Fi, SSD, sensors)
 VSYS ─ TPS563201  ─ +5V, 3 A (camera and mic VBUS, fan, button pad)
 INA3221 @ 0x40: ch1 input 1, ch2 input 2, ch3 system
@@ -67,13 +67,40 @@ INA3221 @ 0x40: ch1 input 1, ch2 input 2, ch3 system
 | CH224A, not CH224K | Same pinout; the K's VBUS pin is rated 13.5 V max and WCH recommends the A (32 V). Rset 24 kΩ on CFG1 = 12 V. If the bank can't do 12 V the sink stays at 5 V |
 | Ideal-diode OR (LM5050-1 + N-MOSFET) | Both banks feed VSYS; pulling one out is seamless, no switchover logic |
 | 20 mΩ shunts | INA3221 full scale 163.8 mV → 8.2 A, 2 mA resolution |
+| Ceramic bulk on VSYS (4× 22 µF), no tantalum | No 100 µF / 25 V tantalum in JLCPCB stock; the ideal-diode OR needs no hold-up energy |
 | TPS566231P: 2.2 µH, 90.9 k / 20 k + 47 pF, 4× 22 µF | TI SLUSDQ7B table 7-2 for 3.3 V |
 | TPS563201: 3.3 µH, 54.9 k / 10 k, 2× 22 µF | TI SLVSD90B table 7-2 for 5 V |
+
+### Power parts (JLCPCB, stock checked 2026-11-23)
+
+| Ref | Part | LCSC | Stock | Type |
+|---|---|---|---|---|
+| U1, U2 | WCH CH224A | C42459160 | 340, **pre-order** (min 27) | Extended |
+| U3, U4 | TI LM5050MKX-1/NOPB | C473393 | 39 346 | Extended |
+| Q1, Q2 | Vishay SI4162DY-T1-GE3 (30 V, 7.9 mΩ) | C727585 | 3 379 | Extended |
+| U5 | TI INA3221AIRGVR | C181255 | 5 344 | Extended |
+| U6 | TI TPS566231PRQFR | C3190178 | 685 | Extended |
+| U7 | TI TPS563201DDCR | C116592 | 111 295 | Extended |
+| L1 | cjiang FXL0630-2R2-M (2.2 µH, 9.5 A) | C167218 | 118 710 | Extended |
+| L2 | cjiang FXL0630-3R3-M (3.3 µH, 8.5 A) | C167219 | 96 734 | Extended |
+| J1, J2 | GCT USB4125-GF-A-0190 (USB-C 6P) | C5246813 | 1 663 | Extended |
+| F1, F2 | Littelfuse 0466005.NRHF (5 A, 32 V, 1206) | C57525 | 21 412 | Extended |
+| D1, D2 | Littelfuse SMAJ13A | C148214 | 8 613 | Extended |
+| RS1–RS3 | FOJAN FRM252WFR020TN (20 mΩ 1 % 2 W, 2512) | C7420049 | 48 641 | Extended |
+| 22 µF 25 V 0805 ×10 | Samsung CL21A226MAQNNNE | C45783 | 4.7 M | Basic |
+| 10 µF 25 V 0805 ×3 | Samsung CL21A106KAYNNNE | C15850 | 9.5 M | Basic |
+| 1 µF 50 V 0603 ×2 | Samsung CL10A105KB8NNNC | C15849 | 12 M | Basic |
+| 1 µF 25 V 0402 | Samsung CL05A105KA5NQNC | C52923 | 13 M | Basic |
+| 100 nF 50 V 0402 ×2 | Samsung CL05B104KB54PNC | C307331 | 20 M | Basic |
+| 100 nF 16 V 0402 ×8 | Samsung CL05B104KO5NNNC | C1525 | 33 M | Basic |
+| 47 pF C0G 0402 | Samsung CL05C470JB5NNNC | C84706 | 4 229 | Extended |
+| Resistors 0402 1 % | UniOhm 0402WGF… (10k C25744, 2k2 C25879, 100k C25741, 20k C25765: Basic; 24k C25769, 90.9k C26989, 54.9k C11626: Extended) | | > 390 k each | |
+
+Risks: the CH224A is a pre-order part (340 units, minimum 27), order it early or consign it. Values and LCSC numbers live in each symbol's `LCSC` and `MPN` fields; export the JLCPCB BOM from KiCad.
 
 Open points:
 - `PD_GOOD1_N`, `PD_GOOD2_N`, `PWR_WARN_N`, `PWR_CRIT_N`, `I2C_PWR_*` go to module GPIO / I2C once the pinout is in; the I2C pull-up voltage must match the RK3588 I/O domain
 - `EN` of the 3.3 V buck is left open (enabled by internal pull-up); the modems get their own load switches on their sheet
-- Pick JLCPCB parts (LCSC numbers) for every line, check stock, then fill the `LCSC` field
 - Board-mounted USB-C for now; the final box may use sealed panel connectors cabled to the board
 
 ## Schematic order
