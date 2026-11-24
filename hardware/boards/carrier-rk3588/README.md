@@ -21,7 +21,7 @@ Designed in KiCad, starting from Forlinx's reference carrier (OK3588J-C). Protot
 |---|---|
 | CPU | RK3588J: 4× Cortex-A76 @ 1.6 GHz + 4× Cortex-A55 @ 1.3 GHz |
 | Video | H.264 / H.265 encode up to 8K@30 (MPP) |
-| Supply | **DC 5–13 V**, single input |
+| Supply | Standard version 12 V; **wide-range 5–13 V version on request** (ordering this one) |
 | Size | 50 × 68 mm, 4.92 mm high once mounted |
 | Connectors | 4× 100-pin board-to-board, 0.4 mm pitch, 1.5 mm mated height |
 | Flashing | USB OTG or SD card |
@@ -42,7 +42,7 @@ Designed in KiCad, starting from Forlinx's reference carrier (OK3588J-C). Protot
 | Service port (inside the box) | USB3OTG_0 (OTG) | Flashing (maskrom), adb/ssh over USB, recovery button next to it |
 | Debug console | UART2 header | 3-pin, inside the box |
 | Power monitoring | I2C | INA3221: input 1, input 2, system |
-| RTC | I2C | HYM8563 / PCF8563 + CR1220 cell (to confirm the module's PMIC has none) |
+| RTC | I2C | PCF8563 + CR1220 cell: the module has no RTC (Forlinx, 2026-11-24), their carrier uses a PCF8563 |
 | Temperatures | I2C + SoC TSADC | 2 sensors: board, near modems |
 | Fan | PWM + tach GPIO | 5 V fan, MOSFET-driven |
 | Handlebar button pad | UART + 5 V on a sealed connector | Small MCU on the pad, so new buttons are a software change |
@@ -128,6 +128,6 @@ From the Forlinx Resource Center (account) or from the sales engineer:
 
 - OK3588J-C carrier schematic (PDF, and sources if possible) and PCB
 - FET3588J-C hardware design guide and pinout / PinMux table
-- **Exact part number of the 4 mating connectors**, and their footprint
+- ~~Exact part number of the 4 mating connectors~~: **Hirose DF40C-100DP-0.4V(51)** (male, 100 pins, 0.4 mm), LCSC C531031, in JLCPCB stock (3 586 on 2026-11-24). Footprint still to check against Forlinx's drawing
 - Module mechanical drawing (connector positions, mounting holes)
 - Linux BSP and the flashing tool
