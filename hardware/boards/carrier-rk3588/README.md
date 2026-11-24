@@ -10,7 +10,8 @@ Designed in KiCad, starting from Forlinx's reference carrier (OK3588J-C). Protot
 - [ ] Schematic, block by block (order below)
   - [x] Power sheet, rev 0.1 (`power.kicad_sch`): ERC clean, values from datasheets, every part has its LCSC number (stock checked 2026-11-23)
   - [x] Modems sheet, rev 0.1 (`modems.kicad_sch`): ERC clean, values from Quectel's hardware design guide, every part has its LCSC number (checked 2026-11-24). Host-side nets (`Mx_USB_DP/DM`, `Mx_PWR_EN`, `Mx_ON`, `Mx_RST`) are global labels waiting for the module sheet
-- [x] Placement preview, rev 0.2 (`carrier-rk3588.kicad_pcb`): 150 × 100 mm placeholder outline, 6 layers, power and modem parts placed (not routed), module area reserved, JLCPCB 6-layer rules (0.09 mm track/space, 0.15 mm drill) in the project file. DRC: 0 violations (unrouted)
+  - [x] NVMe, USB (camera + mic) and Sensors sheets, rev 0.1: ERC clean (only the 31 host-side labels wait for the module sheet), every pin checked in the netlist
+- [x] Placement preview, rev 0.2 (`carrier-rk3588.kicad_pcb`): 150 × 100 mm placeholder outline, 6 layers, power, modem, NVMe, USB and sensor parts placed (212 footprints, 170 × 120 mm placeholder) (not routed), module area reserved, JLCPCB 6-layer rules (0.09 mm track/space, 0.15 mm drill) in the project file. DRC: 0 violations (unrouted)
 - [ ] Placement against the enclosure
 - [ ] Layout (6 layers, impedance-controlled)
 - [ ] Review (DRC, JLCPCB DFM, a second pair of eyes)
@@ -141,6 +142,47 @@ Two Quectel EM060K-GL (LTE Cat 6, M.2 3042 Key B) on USB 2.0. Source: Quectel EM
 Footprints (`freewheel.pretty`, not in KiCad's library): converted from the JLCPCB/EasyEDA footprints with `easyeda_fp.py`, coordinates rounded to 0.01 mm, then checked against the maker drawings. M.2: the maker drawing is a bottom view (posts and pins drawn solid), so it is the mirror of the top-view footprint; pin 1 on the small-post side, even row on the post side, card extends towards +Y; mounting pads 76/77 to tie to GND when routing. SIM: pad 8 = S/W (normally open, closes to C5 with a card), pads 9–11 = shell.
 
 Still to do: M.2 standoff (SMT M2 nut, e.g. SMTSO2020CTJ C2915626, height to match the socket), the modem antenna cable route in the enclosure.
+
+## NVMe (`nvme.kicad_sch`)
+
+M.2 Key M socket (HOAUC HYCW25M-05NGFF-230B, LCSC C41430851, footprint converted from JLCPCB, same geometry as the Key B one), 2230 or 2242 SSD, PCIe 3.0 x4 from the RK3588 PCIe3x4 controller. Host TX → card `PERx` through 220 nF AC caps (Basic C16772); card TX caps are on the SSD. 10k pull-ups on `CLKREQ#` and `PEWAKE#`. 3.3 V from the main rail, 2× 22 µF + 2× 100 nF. Unused: `SUSCLK`, `DEVSLP`, `LED1#`, `PEDET`.
+
+## USB (`usb.kicad_sch`)
+
+| Port | Design | Why |
+|---|---|---|
+| Camera (USB-C, USB 3.0) | TI HD3SS3220 in GPIO mode, DFP (`PORT` 10k to 5 V), 1.5 A advertised (`CURRENT_MODE` 2× 1M = 500k), 1M on `VBUS_DET` (TI: 900k), 200k on `DIR` | RK3588 USB3 host on the combo PHY has no Type-C lane swap: the HD3SS3220 reads CC and muxes the SuperSpeed pair |
+| | VBUS: SY6280AAC (Ilim 6800 / 4.7k = 1.45 A), EN = HD3SS3220 `ID` inverted by a 2N7002 | VBUS only once a sink is attached (cold socket) |
+| | `CAM_CC_EN_N` host GPIO with 100k pull-up | TI: hold `ENn_CC` high until 5 V and 3.3 V are up |
+| | ESD: 2× TPD4EUSB30 (0.3 pF) on the SuperSpeed lines, SRV05-4 on D+/D-/CC | < 0.3 pF needed at 5 Gbps |
+| Mic receiver (USB-C, USB 2.0) | Rp 47k to 5 V on CC1/CC2 (spec 56k ±20 %, Basic), SY6280AAC Ilim 0.68 A, EN = `MIC_VBUS_EN` (100k pull-down), SRV05-4 | DJI Mic receiver is a UAC USB 2.0 device |
+
+Both ports: Molex 105450-0101 (C134092, KiCad footprint).
+
+## Sensors (`sensors.kicad_sch`)
+
+- I2C bus shared with the INA3221 (`I2C_PWR_*`, 2k2 on the power sheet): INA3221 0x40, LM75B 0x48 (near the module) and 0x49 (near the modems), PCF8563 0x51
+- RTC: PCF8563T + 32.768 kHz 12.5 pF crystal, CR1220 (XDCR-1220-006, converted footprint) OR-ed with 3.3 V through a BAT54C, `RTC_INT_N` 10k pull-up. Holder polarity not marked on the drawing: pad 1 assumed +, a reversed cell is blocked by the BAT54C (backup lost, nothing damaged): check on the first board
+- Fan (5 V, JST SH 4-pin): pin 1 switched ground (AO3400A, `FAN_EN`), pin 2 +5V, pin 3 tach (10k pull-up, 1k series to `FAN_TACH`), pin 4 open-drain PWM (2N7002, `FAN_PWM` inverted); B5819W flyback
+
+### New parts (JLCPCB, checked 2026-11-24)
+
+| Part | LCSC | Type |
+|---|---|---|
+| HOAUC HYCW25M-05NGFF-230B (M.2 Key M) | C41430851 | Extended, 1 482 in stock |
+| TI HD3SS3220IRNHR | C701817 | Extended, 762 in stock |
+| Molex 1054500101 (USB-C 24P) ×2 | C134092 | Extended |
+| TPD4EUSB30 ×2 | C558427 | Extended |
+| SY6280AAC ×2 | C55136 | Extended |
+| NXP PCF8563T/5 | C7440 | Extended |
+| 32.768 kHz crystal SF32WK32768D31T002 | C271654 | Extended |
+| BAT54C | C37704 | Extended |
+| XDCR-1220-006 (CR1220 holder) | C7498147 | Extended |
+| NXP LM75BD ×2 | C34565 | Extended |
+| JST SM04B-SRSS-TB | C160404 | Extended |
+| AO3400A, 2N7002, B5819W, 220 nF, 47k, 1M, 200k, 4.7k, 100 Ω | C20917, C8545, C8598, C16772, C25792, C26083, C25764, C25900, C25076 | Basic |
+
+Extended part types so far: 14 (power) + 5 (modems) + 11 = 30, about 90 $ of feeder fees per order (paid once per order, not per board).
 
 ## Schematic order
 
