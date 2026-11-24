@@ -10,8 +10,8 @@ Designed in KiCad, starting from Forlinx's reference carrier (OK3588J-C). Protot
 - [ ] Schematic, block by block (order below)
   - [x] Power sheet, rev 0.1 (`power.kicad_sch`): ERC clean, values from datasheets, every part has its LCSC number (stock checked 2026-11-23)
   - [x] Modems sheet, rev 0.1 (`modems.kicad_sch`): ERC clean, values from Quectel's hardware design guide, every part has its LCSC number (checked 2026-11-24). Host-side nets (`Mx_USB_DP/DM`, `Mx_PWR_EN`, `Mx_ON`, `Mx_RST`) are global labels waiting for the module sheet
-  - [x] NVMe, USB (camera + mic) and Sensors sheets, rev 0.1: ERC clean (only the 31 host-side labels wait for the module sheet), every pin checked in the netlist
-- [x] Placement preview, rev 0.2 (`carrier-rk3588.kicad_pcb`): 150 × 100 mm placeholder outline, 6 layers, power, modem, NVMe, USB and sensor parts placed (212 footprints, 170 × 120 mm placeholder) (not routed), module area reserved, JLCPCB 6-layer rules (0.09 mm track/space, 0.15 mm drill) in the project file. DRC: 0 violations (unrouted)
+  - [x] NVMe, USB (camera + mic), Sensors and UI sheets, rev 0.1: ERC clean (only the 31 host-side labels wait for the module sheet), every pin checked in the netlist
+- [x] Placement preview, rev 0.2 (`carrier-rk3588.kicad_pcb`): 150 × 100 mm placeholder outline, 6 layers, power, modem, NVMe, USB and sensor parts placed (238 footprints, 170 × 120 mm placeholder) (not routed), module area reserved, JLCPCB 6-layer rules (0.09 mm track/space, 0.15 mm drill) in the project file. DRC: 0 violations (unrouted)
 - [ ] Placement against the enclosure
 - [ ] Layout (6 layers, impedance-controlled)
 - [ ] Review (DRC, JLCPCB DFM, a second pair of eyes)
@@ -62,7 +62,7 @@ USB-C in 2 ─ fuse 5 A ─ TVS SMAJ13A ─ CH224A (asks 12 V) ─ shunt 20 mΩ 
 VSYS (9–12 V, 4× 22 µF) ─ module (5–13 V in)
 VSYS ─ TPS568230  ─ +3V3, 8 A (Wi-Fi, SSD, sensors)
 VSYS ─ TPS568230 ×2 ─ M1_VCC, M2_VCC, 3.66 V (one per modem, see Modems)
-VSYS ─ TPS563201  ─ +5V, 3 A (camera and mic VBUS, fan, button pad)
+VSYS ─ TPS568230  ─ +5V, 8 A (camera and mic VBUS, fan, button pad, status LED)
 INA3221 @ 0x40: ch1 input 1, ch2 input 2, ch3 system
 ```
 
@@ -74,7 +74,7 @@ INA3221 @ 0x40: ch1 input 1, ch2 input 2, ch3 system
 | Ceramic bulk on VSYS (4× 22 µF), no tantalum | No 100 µF / 25 V tantalum in JLCPCB stock; the ideal-diode OR needs no hold-up energy |
 | TPS568230 (8 A) instead of TPS566231P | The TPS566231 footprint is missing from KiCad 10's library; the TPS568230 has one, more current for modem peaks, in stock |
 | TPS568230: 600 kHz Eco-mode (MODE 330 k / 5.1 k), 1.5 µH, 100 k / 22 k (3.33 V, Basic parts) + 47 pF, 6× 22 µF, EN = VCC/2 | TI SLVSEY5C tables 1 and 3; EN is rated 4 V max, so it is fed from VCC (5 V) through 100 k / 100 k |
-| TPS563201: 3.3 µH, 51 k + 5.1 k / 10 k (5.08 V, Basic parts), 2× 22 µF | TI SLVSD90B table 7-2 for 5 V |
+| 5 V: TPS568230 at 800 kHz Eco-mode (MODE 330 k / 15 k), 1.5 µH, 51 k + 22 k / 10 k (4.98 V), 47 pF, 3× 22 µF | Was a TPS563201 (3 A). The DJI checks (camera and Mic 3 receiver both charge from the box, 1.5 A each) push the 5 V load to ~3.5 A. Same part types as the 3.3 V rail: two Extended types (TPS563201, 3.3 µH) gone. TI table 3, 5 V row at 800 kHz |
 | Basic parts wherever the value allows | 6 layers force Standard assembly, where every Extended part type costs a feeder-loading fee; Promotional Extended parts are free only in Economic assembly |
 
 ### Power parts (JLCPCB, stock checked 2026-11-23)
@@ -86,9 +86,9 @@ INA3221 @ 0x40: ch1 input 1, ch2 input 2, ch3 system
 | Q1, Q2 | Vishay SI4162DY-T1-GE3 (30 V, 7.9 mΩ) | C727585 | 3 379 | Extended |
 | U5 | TI INA3221AIRGVR | C181255 | 5 344 | Extended |
 | U6 | TI TPS568230RJER | C2878938 | 2 869 | Extended |
-| U7 | TI TPS563201DDCR | C116592 | 111 295 | Extended |
+| U7 | TI TPS568230RJER (5 V) | C2878938 | 2 869 | Extended (same as U6) |
 | L1 | cjiang FXL0630-1R5-M (1.5 µH, 12 A) | C167217 | 26 768 | Extended |
-| L2 | cjiang FXL0630-3R3-M (3.3 µH, 8.5 A) | C167219 | 96 734 | Extended |
+| L2 | cjiang FXL0630-1R5-M (1.5 µH, 12 A) | C167217 | 26 768 | Extended (same as L1) |
 | J1, J2 | GCT USB4125-GF-A-0190 (USB-C 6P) | C5246813 | 1 663 | Extended |
 | F1, F2 | Littelfuse 0466005.NRHF (5 A, 32 V, 1206) | C57525 | 21 412 | Extended |
 | D1, D2 | Littelfuse SMAJ13A | C148214 | 8 613 | Extended |
@@ -152,10 +152,10 @@ M.2 Key M socket (HOAUC HYCW25M-05NGFF-230B, LCSC C41430851, footprint converted
 | Port | Design | Why |
 |---|---|---|
 | Camera (USB-C, USB 3.0) | TI HD3SS3220 in GPIO mode, DFP (`PORT` 10k to 5 V), 1.5 A advertised (`CURRENT_MODE` 2× 1M = 500k), 1M on `VBUS_DET` (TI: 900k), 200k on `DIR` | RK3588 USB3 host on the combo PHY has no Type-C lane swap: the HD3SS3220 reads CC and muxes the SuperSpeed pair |
-| | VBUS: SY6280AAC (Ilim 6800 / 4.7k = 1.45 A), EN = HD3SS3220 `ID` inverted by a 2N7002 | VBUS only once a sink is attached (cold socket) |
+| | VBUS: SY6280AAC (Ilim 6800 / 3.3k = 2.06 A typ., top of the SY6280 range, above the 1.5 A advertised), EN = HD3SS3220 `ID` inverted by a 2N7002 | VBUS only once a sink is attached (cold socket). A tighter limit (4.7k, 1.45 A typ., ±25 %) could trip below 1.5 A |
 | | `CAM_CC_EN_N` host GPIO with 100k pull-up | TI: hold `ENn_CC` high until 5 V and 3.3 V are up |
 | | ESD: 2× TPD4EUSB30 (0.3 pF) on the SuperSpeed lines, SRV05-4 on D+/D-/CC | < 0.3 pF needed at 5 Gbps |
-| Mic receiver (USB-C, USB 2.0) | Rp 47k to 5 V on CC1/CC2 (spec 56k ±20 %, Basic), SY6280AAC Ilim 0.68 A, EN = `MIC_VBUS_EN` (100k pull-down), SRV05-4 | DJI Mic receiver is a UAC USB 2.0 device |
+| Mic receiver (USB-C, USB 2.0) | Rp 22k to 5 V on CC1/CC2 (1.5 A advertised), SY6280AAC Ilim 2.06 A, EN = `MIC_VBUS_EN` (100k pull-down), SRV05-4 | The Mic 3 receiver charges its battery from the host (DJI: 5 V / 2 A charger) |
 
 Both ports: Molex 105450-0101 (C134092, KiCad footprint).
 
@@ -164,6 +164,21 @@ Both ports: Molex 105450-0101 (C134092, KiCad footprint).
 - I2C bus shared with the INA3221 (`I2C_PWR_*`, 2k2 on the power sheet): INA3221 0x40, LM75B 0x48 (near the module) and 0x49 (near the modems), PCF8563 0x51
 - RTC: PCF8563T + 32.768 kHz 12.5 pF crystal, CR1220 (XDCR-1220-006, converted footprint) OR-ed with 3.3 V through a BAT54C, `RTC_INT_N` 10k pull-up. Holder polarity not marked on the drawing: pad 1 assumed +, a reversed cell is blocked by the BAT54C (backup lost, nothing damaged): check on the first board
 - Fan (5 V, JST SH 4-pin): pin 1 switched ground (AO3400A, `FAN_EN`), pin 2 +5V, pin 3 tach (10k pull-up, 1k series to `FAN_TACH`), pin 4 open-drain PWM (2N7002, `FAN_PWM` inverted); B5819W flyback
+
+### Checked against DJI's documents (2026-11-24)
+
+| Device | What DJI says | Consequence for the board |
+|---|---|---|
+| Osmo Action 6 | Webcam mode over USB-C ("functions as a webcam input device", manual 3.5). USB version, webcam resolution and USB audio not documented. Fast charge needs PD 3.0 ≥ 30 W. Do not run it on external power without its battery. Battery 7.5 Wh, 240 min at 1080p | USB 3.0 wiring with the HD3SS3220 kept (harmless if the camera only talks USB 2.0). No PD on our port: 5 V / 1.5 A (7.5 W) is enough to run it and slowly charge it, with its battery inside. Test webcam mode (MJPG/H.264, Linux UVC) as soon as the box runs |
+| DJI Mic 3 receiver | USB-C digital audio to computers (4-track over USB with some software), charge max 5 V, DJI charger 5 V / 2 A, -10 to 45 °C | Mic port advertises 1.5 A with a 2.06 A limit. The transmitters can also connect straight to the camera (Action 6 manual: up to two DJI transmitters): whether the camera then sends that audio over USB in webcam mode is not documented, so the mic port stays |
+| Both | Consumer temperature ranges (-20 / -10 to 45 °C), unlike the board (-40 to 85 °C) | The cold limit of the rig is the camera and the mic, not the box |
+
+Power budget with both ports charging: module 10–12 W, modems up to 2× 7 W peaks, SSD up to 8 W, 5 V loads up to ~17 W: ~50 W worst case, more than one 12 V / 3 A bank (36 W) behind the ideal-diode OR. Real loads are lower and peaks rarely coincide, but use 12 V / 3 A banks and measure on the first board (INA3221).
+
+## UI (`ui.kicad_sch`)
+
+- Status LED: XL-1615RGBC-RF (C965840), common anode on +5V, 470 Ω + 2N7002 per colour, host PWM GPIOs `LED_R/G/B` (100k pull-downs). Footprint drawn from the maker drawing (top view: 1 R, 2 anode, 3 G, 4 B): the EasyEDA footprint swaps G and B
+- Button pad: JST GH 4-pin (C189895): 1 +5V through a SY6280AAC (2.06 A max, `PAD_PWR_EN`), 2 TX (box → pad), 3 RX (pad → box), 4 GND; 100 Ω series and SRV05-4 on the UART. 3.3 V UART levels: the pad MCU must run its I/O at 3.3 V
 
 ### New parts (JLCPCB, checked 2026-11-24)
 
@@ -180,9 +195,11 @@ Both ports: Molex 105450-0101 (C134092, KiCad footprint).
 | XDCR-1220-006 (CR1220 holder) | C7498147 | Extended |
 | NXP LM75BD ×2 | C34565 | Extended |
 | JST SM04B-SRSS-TB | C160404 | Extended |
+| Xinglight XL-1615RGBC-RF (RGB LED) | C965840 | Extended |
+| JST SM04B-GHS-TB | C189895 | Extended |
 | AO3400A, 2N7002, B5819W, 220 nF, 47k, 1M, 200k, 4.7k, 100 Ω | C20917, C8545, C8598, C16772, C25792, C26083, C25764, C25900, C25076 | Basic |
 
-Extended part types so far: 14 (power) + 5 (modems) + 11 = 30, about 90 $ of feeder fees per order (paid once per order, not per board).
+Extended part types so far: 12 (power, after the 5 V swap) + 5 (modems) + 13 = 30, about 90 $ of feeder fees per order (paid once per order, not per board).
 
 ## Schematic order
 
