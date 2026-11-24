@@ -9,6 +9,7 @@ Designed in KiCad, starting from Forlinx's reference carrier (OK3588J-C). Protot
 - [ ] Get Forlinx design files (see below)
 - [ ] Schematic, block by block (order below)
   - [x] Power sheet, rev 0.1 (`power.kicad_sch`): ERC clean, values from datasheets, every part has its LCSC number (stock checked 2026-11-23)
+  - [x] Modems sheet, rev 0.1 (`modems.kicad_sch`): ERC clean, values from Quectel's hardware design guide, every part has its LCSC number (checked 2026-11-24). Host-side nets (`Mx_USB_DP/DM`, `Mx_PWR_EN`, `Mx_ON`, `Mx_RST`) are global labels waiting for the module sheet
 - [x] Placement preview, rev 0.1 (`carrier-rk3588.kicad_pcb`): 110 × 85 mm, 6 layers, power parts placed (not routed), module area reserved. Used for the first JLCPCB quote
 - [ ] Placement against the enclosure
 - [ ] Layout (6 layers, impedance-controlled)
@@ -58,7 +59,8 @@ Not used: HDMI, MIPI, Ethernet, SATA, audio codec. No output port (decision 2026
 USB-C in 1 ─ fuse 5 A ─ TVS SMAJ13A ─ CH224A (asks 12 V) ─ shunt 20 mΩ ─ Si4162DY + LM5050-1 (ideal diode) ─┐
 USB-C in 2 ─ fuse 5 A ─ TVS SMAJ13A ─ CH224A (asks 12 V) ─ shunt 20 mΩ ─ Si4162DY + LM5050-1 (ideal diode) ─┴─ VOR ─ shunt 20 mΩ ─ VSYS
 VSYS (9–12 V, 4× 22 µF) ─ module (5–13 V in)
-VSYS ─ TPS568230  ─ +3V3, 8 A (modems, Wi-Fi, SSD, sensors)
+VSYS ─ TPS568230  ─ +3V3, 8 A (Wi-Fi, SSD, sensors)
+VSYS ─ TPS568230 ×2 ─ M1_VCC, M2_VCC, 3.66 V (one per modem, see Modems)
 VSYS ─ TPS563201  ─ +5V, 3 A (camera and mic VBUS, fan, button pad)
 INA3221 @ 0x40: ch1 input 1, ch2 input 2, ch3 system
 ```
@@ -103,8 +105,40 @@ Risks: the CH224A is a pre-order part (340 units, minimum 27), order it early or
 
 Open points:
 - `PD_GOOD1_N`, `PD_GOOD2_N`, `PWR_WARN_N`, `PWR_CRIT_N`, `I2C_PWR_*` go to module GPIO / I2C once the pinout is in; the I2C pull-up voltage must match the RK3588 I/O domain
-- The modems get their own load switches on their sheet
+- The modems get their own 3.7 V bucks on their sheet (done), so +3V3 only feeds Wi-Fi, SSD and sensors
 - Board-mounted USB-C for now; the final box may use sealed panel connectors cabled to the board
+
+## Modems (`modems.kicad_sch`)
+
+Two Quectel EM060K-GL (LTE Cat 6, M.2 3042 Key B) on USB 2.0. Source: Quectel EM060K Series & EM120K-GL Hardware Design V1.2.
+
+| Choice | Why |
+|---|---|
+| One TPS568230 per modem, 3.66 V (51k / 10k), 1.5 µH, 47 pF, Eco-mode | Quectel: 3.135–4.4 V, typ. 3.7 V, 2 A continuous / 3 A peak; 3.3 V minus drops is too close to 3.135 V. Same part types as the 3.3 V rail: no new feeder fee |
+| EN = host GPIO `Mx_PWR_EN`, 100k pull-down | Modem off at boot; the host can power-cycle a stuck modem. Power-off order: `Mx_ON` low, wait > 6.6 s, then `Mx_PWR_EN` low (Quectel 3.3) |
+| 2× 220 µF polymer + 1 µF / 100 nF / 33 pF / 10 pF per VCC group, SMAJ5.0A | Quectel figure 8 (burst transmission). Total COUT 484 µF, under TI's 500 µF max |
+| `FULL_CARD_POWER_OFF#` driven directly by `Mx_ON` | 3.3 V tolerant, 100k pull-down inside the modem |
+| `RESET#` through a 2N7002 (`Mx_RST` active high) | Open drain required; 200–600 ms pulse |
+| USB 2.0 through 0 Ω near the socket, no ESD | Quectel figure 17; internal link, no external connector |
+| nano-SIM hinged lid with card detect (SMN-305-ARP7) | Hinged lid holds the card on a vibrating bike; detect handled by the modem (`AT+QSIMDET`) |
+| SIM: 22 Ω series, 20k pull-up on DATA, 33 pF, 100 nF, SRV05-4 | Quectel figures 14–15; no pull-up on `SIM_DET` |
+| Left open: W_DISABLE1/2#, DPR, WAKE_ON_WAN#, WWAN_LED#, CONFIG_x, USB 3.0, PCIe, SIM2 | Airplane mode, GNSS and status through AT commands; no Extended LED part |
+
+### Modem parts (JLCPCB, checked 2026-11-24)
+
+| Ref | Part | LCSC | Type |
+|---|---|---|---|
+| J101, J201 | HOAUC HYCW11B-05NGFF-320B (M.2 Key B, 67P, 3.05 mm, with post) | C41430834 | Extended, 852 in stock |
+| J102, J202 | SMN-305-ARP7 (nano-SIM, hinged lid, card detect) | C720512 | Extended |
+| U101, U201 | TI TPS568230RJER | C2878938 | Extended (already used) |
+| L101, L201 | cjiang FXL0630-1R5-M | C167217 | Extended (already used) |
+| U102, U202 | SRV05-4 (4-line ESD, 0.8 pF) | C2985619 | Extended |
+| D101, D201 | SMAJ5.0A | C50087759 | Extended |
+| 220 µF ×4 | Lelon OVZ221M0JTR-0604 (polymer, 6.3 V) | C250096 | Extended |
+| Q101, Q201 | CJ 2N7002 | C8545 | Basic |
+| 22 Ω, 0 Ω, 20k, 33 pF, 10 pF, and the power sheet values | | C25092, C17168, C25765, C1562, C32949 | Basic |
+
+Still to do: footprints for the M.2 socket and the SIM holder (not in KiCad's library: draw them from the JLCPCB datasheets), M.2 standoff (SMT M2 nut, e.g. SMTSO2020CTJ C2915626, height to match the socket), the modem antenna cable route in the enclosure.
 
 ## Schematic order
 
