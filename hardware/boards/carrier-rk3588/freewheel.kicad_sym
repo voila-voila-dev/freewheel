@@ -204,14 +204,14 @@
 		(in_pos_files yes)
 		(duplicate_pin_numbers_are_jumpers no)
 		(property "Reference" "J"
-			(at 0 10.16 0)
+			(at 0 12.7 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
 				(font
 					(size 1.27 1.27))))
 		(property "Value" "NanoSIM_CD"
-			(at 0 -12.7 0)
+			(at 0 -15.24 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -233,7 +233,7 @@
 			(effects
 				(font
 					(size 1.27 1.27))))
-		(property "Description" "Generic connector, single row, 01x08, script generated (kicad-library-utils/schlib/autogen/connector/)"
+		(property "Description" "Generic connector, single row, 01x10, script generated (kicad-library-utils/schlib/autogen/connector/)"
 			(at 0 0 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -259,13 +259,21 @@
 					(size 1.27 1.27))))
 		(symbol "NanoSIM_CD_1_1"
 			(rectangle
-				(start -1.27 8.89)
-				(end 1.27 -11.43)
+				(start -1.27 11.43)
+				(end 1.27 -13.97)
 				(stroke
 					(width 0.254)
 					(type default))
 				(fill
 					(type background)))
+			(rectangle
+				(start -1.27 10.287)
+				(end 0 10.033)
+				(stroke
+					(width 0.1524)
+					(type default))
+				(fill
+					(type none)))
 			(rectangle
 				(start -1.27 7.747)
 				(end 0 7.493)
@@ -330,8 +338,16 @@
 					(type default))
 				(fill
 					(type none)))
+			(rectangle
+				(start -1.27 -12.573)
+				(end 0 -12.827)
+				(stroke
+					(width 0.1524)
+					(type default))
+				(fill
+					(type none)))
 			(pin passive line
-				(at -5.08 7.62 0)
+				(at -5.08 10.16 0)
 				(length 3.81)
 				(name "VCC"
 					(effects
@@ -342,7 +358,7 @@
 						(font
 							(size 1.27 1.27)))))
 			(pin passive line
-				(at -5.08 5.08 0)
+				(at -5.08 7.62 0)
 				(length 3.81)
 				(name "RST"
 					(effects
@@ -353,7 +369,7 @@
 						(font
 							(size 1.27 1.27)))))
 			(pin passive line
-				(at -5.08 2.54 0)
+				(at -5.08 5.08 0)
 				(length 3.81)
 				(name "CLK"
 					(effects
@@ -364,20 +380,9 @@
 						(font
 							(size 1.27 1.27)))))
 			(pin passive line
-				(at -5.08 0 0)
+				(at -5.08 2.54 0)
 				(length 3.81)
 				(name "GND"
-					(effects
-						(font
-							(size 1.27 1.27))))
-				(number "4"
-					(effects
-						(font
-							(size 1.27 1.27)))))
-			(pin passive line
-				(at -5.08 -2.54 0)
-				(length 3.81)
-				(name "VPP"
 					(effects
 						(font
 							(size 1.27 1.27))))
@@ -386,9 +391,9 @@
 						(font
 							(size 1.27 1.27)))))
 			(pin passive line
-				(at -5.08 -5.08 0)
+				(at -5.08 0 0)
 				(length 3.81)
-				(name "IO"
+				(name "VPP"
 					(effects
 						(font
 							(size 1.27 1.27))))
@@ -397,9 +402,9 @@
 						(font
 							(size 1.27 1.27)))))
 			(pin passive line
-				(at -5.08 -7.62 0)
+				(at -5.08 -2.54 0)
 				(length 3.81)
-				(name "CD1"
+				(name "IO"
 					(effects
 						(font
 							(size 1.27 1.27))))
@@ -408,15 +413,47 @@
 						(font
 							(size 1.27 1.27)))))
 			(pin passive line
-				(at -5.08 -10.16 0)
+				(at -5.08 -5.08 0)
 				(length 3.81)
-				(name "CD2"
+				(name "SW"
 					(effects
 						(font
 							(size 1.27 1.27))))
 				(number "8"
 					(effects
 						(font
+							(size 1.27 1.27)))))
+			(pin passive line
+				(at -5.08 -7.62 0)
+				(length 3.81)
+				(name "SHELL"
+					(effects
+						(font
+							(size 1.27 1.27))))
+				(number "9"
+					(effects
+						(font
+							(size 1.27 1.27)))))
+			(pin passive line
+				(at -5.08 -10.16 0)
+				(length 3.81)
+				(name "SHELL"
+					(effects
+						(font
+							(size 1.27 1.27))))
+				(number "10"
+					(effects
+						(font
+							(size 1.27 1.27)))))
+			(pin passive line
+				(at -5.08 -12.7 0)
+				(length 3.81)
+				(name "SHELL"
+					(effects
+						(font
+							(size 1.27 1.27))))
+				(number "11"
+					(effects
+						(font
 							(size 1.27 1.27))))))
-		(embedded_fonts no))
-)
+		(embedded_fonts no)))

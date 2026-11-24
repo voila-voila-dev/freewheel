@@ -10,7 +10,7 @@ Designed in KiCad, starting from Forlinx's reference carrier (OK3588J-C). Protot
 - [ ] Schematic, block by block (order below)
   - [x] Power sheet, rev 0.1 (`power.kicad_sch`): ERC clean, values from datasheets, every part has its LCSC number (stock checked 2026-11-23)
   - [x] Modems sheet, rev 0.1 (`modems.kicad_sch`): ERC clean, values from Quectel's hardware design guide, every part has its LCSC number (checked 2026-11-24). Host-side nets (`Mx_USB_DP/DM`, `Mx_PWR_EN`, `Mx_ON`, `Mx_RST`) are global labels waiting for the module sheet
-- [x] Placement preview, rev 0.1 (`carrier-rk3588.kicad_pcb`): 110 × 85 mm, 6 layers, power parts placed (not routed), module area reserved. Used for the first JLCPCB quote
+- [x] Placement preview, rev 0.2 (`carrier-rk3588.kicad_pcb`): 150 × 100 mm placeholder outline, 6 layers, power and modem parts placed (not routed), module area reserved, JLCPCB 6-layer rules (0.09 mm track/space, 0.15 mm drill) in the project file. DRC: 0 violations (unrouted)
 - [ ] Placement against the enclosure
 - [ ] Layout (6 layers, impedance-controlled)
 - [ ] Review (DRC, JLCPCB DFM, a second pair of eyes)
@@ -138,7 +138,9 @@ Two Quectel EM060K-GL (LTE Cat 6, M.2 3042 Key B) on USB 2.0. Source: Quectel EM
 | Q101, Q201 | CJ 2N7002 | C8545 | Basic |
 | 22 Ω, 0 Ω, 20k, 33 pF, 10 pF, and the power sheet values | | C25092, C17168, C25765, C1562, C32949 | Basic |
 
-Still to do: footprints for the M.2 socket and the SIM holder (not in KiCad's library: draw them from the JLCPCB datasheets), M.2 standoff (SMT M2 nut, e.g. SMTSO2020CTJ C2915626, height to match the socket), the modem antenna cable route in the enclosure.
+Footprints (`freewheel.pretty`, not in KiCad's library): converted from the JLCPCB/EasyEDA footprints with `easyeda_fp.py`, coordinates rounded to 0.01 mm, then checked against the maker drawings. M.2: the maker drawing is a bottom view (posts and pins drawn solid), so it is the mirror of the top-view footprint; pin 1 on the small-post side, even row on the post side, card extends towards +Y; mounting pads 76/77 to tie to GND when routing. SIM: pad 8 = S/W (normally open, closes to C5 with a card), pads 9–11 = shell.
+
+Still to do: M.2 standoff (SMT M2 nut, e.g. SMTSO2020CTJ C2915626, height to match the socket), the modem antenna cable route in the enclosure.
 
 ## Schematic order
 

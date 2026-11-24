@@ -1,0 +1,4 @@
+(fp_lib_table
+	(version 7)
+	(lib (name "freewheel")(type "KiCad")(uri "${KIPRJMOD}/freewheel.pretty")(options "")(descr "freewheel project footprints, converted from JLCPCB/EasyEDA and checked against maker drawings"))
+)

@@ -2,5 +2,17 @@
   "meta": {
     "filename": "carrier-rk3588.kicad_pro",
     "version": 3
+  },
+  "board": {
+    "design_settings": {
+      "rules": {
+        "min_through_hole_diameter": 0.15,
+        "min_clearance": 0.09,
+        "min_track_width": 0.09,
+        "min_via_diameter": 0.25,
+        "min_via_annular_width": 0.05,
+        "min_hole_to_hole": 0.2
+      }
+    }
   }
 }
