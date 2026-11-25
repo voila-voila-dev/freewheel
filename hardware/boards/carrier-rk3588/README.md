@@ -6,12 +6,13 @@ Designed in KiCad, starting from Forlinx's reference carrier (OK3588J-C). Protot
 
 ## Status
 
-- [ ] Get Forlinx design files (see below)
+- [x] Get Forlinx design files (2026-11-25: Resource Center, see below)
 - [ ] Schematic, block by block (order below)
   - [x] Power sheet, rev 0.1 (`power.kicad_sch`): ERC clean, values from datasheets, every part has its LCSC number (stock checked 2026-11-23)
   - [x] Modems sheet, rev 0.1 (`modems.kicad_sch`): ERC clean, values from Quectel's hardware design guide, every part has its LCSC number (checked 2026-11-24). Host-side nets (`Mx_USB_DP/DM`, `Mx_PWR_EN`, `Mx_ON`, `Mx_RST`) are global labels waiting for the module sheet
-  - [x] NVMe, USB (camera + mic), Sensors and UI sheets, rev 0.1: ERC clean (only the 31 host-side labels wait for the module sheet), every pin checked in the netlist
-- [x] Placement preview, rev 0.2 (`carrier-rk3588.kicad_pcb`): 150 × 100 mm placeholder outline, 6 layers, power, modem, NVMe, USB and sensor parts placed (238 footprints, 170 × 120 mm placeholder) (not routed), module area reserved, JLCPCB 6-layer rules (0.09 mm track/space, 0.15 mm drill) in the project file. DRC: 0 violations (unrouted)
+  - [x] NVMe, USB (camera + mic), Sensors and UI sheets, rev 0.1: ERC clean, every pin checked in the netlist
+  - [x] Module and Wi-Fi sheets, rev 0.1 (2026-11-25): every host-side net now lands on a module pin. ERC: 0 violations on the whole schematic. Netlist checked pin by pin against the Forlinx table (100 GND, 7 VSYS, 82 signals)
+- [x] Placement preview, rev 0.3 (`carrier-rk3588.kicad_pcb`): 291 footprints shelf-packed on a 210 × 150 mm placeholder (not routed); the 4 module connectors and the 4 M2 screws are at their exact Forlinx positions. JLCPCB 6-layer rules (0.09 mm track/space, 0.15 mm drill) in the project file. DRC: no error besides the unrouted connections
 - [ ] Placement against the enclosure
 - [ ] Layout (6 layers, impedance-controlled)
 - [ ] Review (DRC, JLCPCB DFM, a second pair of eyes)
@@ -35,21 +36,21 @@ Designed in KiCad, starting from Forlinx's reference carrier (OK3588J-C). Protot
 | Function | Module interface | Notes |
 |---|---|---|
 | NVMe SSD (M.2 M-key 2230/2242) | PCIe 3.0, x4 (x2 is enough) | Industrial-temperature SSD; system + full-quality recording |
-| Wi-Fi + BT (AW-CM276MA, Forlinx-supported) | PCIe 2.1 x1 (PIPE PHY0 or PHY1) + UART for BT | Chip-down module or M.2 E-key; u.FL antennas |
+| Wi-Fi + BT (AW-XM458MA or AW-CM276MA, Forlinx-supported) | PCIe 2.0 x1 (PCIE20_0) + UART6_M1 (1.8 V) for BT | M.2 2230 Key E socket, as the Forlinx carrier; u.FL antennas |
 | Modem 1 (M.2 B-key, EM060K-GL) | USB 2.0 host 0 | USB 2.0 is plenty for LTE Cat 6 |
 | Modem 2 (M.2 B-key) | USB 2.0 host 1 | |
 | SIM 1, SIM 2 | Modem slots | One nano-SIM holder per slot, with card detect |
-| Camera (Osmo Action, UVC webcam) | USB 3.1 host (USB3OTG_2, PIPE PHY2) | USB-C, 5 V VBUS with current limit |
-| DJI Mic receiver | USB3OTG_1 (host mode) | USB-C; USB 2.0 speed is enough (UAC) |
-| Service port (inside the box) | USB3OTG_0 (OTG) | Flashing (maskrom), adb/ssh over USB, recovery button next to it |
-| Debug console | UART2 header | 3-pin, inside the box |
+| Camera (Osmo Action, UVC webcam) | Type-C1 (USB3OTG_1): SuperSpeed lane 1 + OTG1 USB 2.0 | USB-C, HD3SS3220 flips the plug, 5 V VBUS with current limit |
+| DJI Mic receiver | Type-C0 OTG USB 2.0 (USB3OTG_0, host mode) | USB-C; USB 2.0 is enough (UAC). Also the maskrom flashing port (boot ROM uses OTG0) |
+| Flashing | Mic port + MASKROM button | Hold MASKROM at power-up, USB-A to C cable from the PC. Normal updates go over the network |
+| Debug console | UART2_M0 (LD7/LD9, 3.3 V) | JST SH 4 inside the box (same part as the fan) |
 | Power monitoring | I2C | INA3221: input 1, input 2, system |
 | RTC | I2C | PCF8563 + CR1220 cell: the module has no RTC (Forlinx, 2026-11-24), their carrier uses a PCF8563 |
 | Temperatures | I2C + SoC TSADC | 2 sensors: board, near modems |
 | Fan | PWM + tach GPIO | 5 V fan, MOSFET-driven |
 | Handlebar button pad | UART + 5 V on a sealed connector | Small MCU on the pad, so new buttons are a software change |
-| Power button | Module PMIC PWRON | |
-| Status LED | GPIO | RGB, visible from outside |
+| Power button | None | The module starts when VSYS comes up; RESET button inside the box |
+| Status LED | PWM2_M0, PWM4_M0, PWM5_M1 | RGB, visible from outside |
 | GNSS | Modem | No separate receiver |
 
 Not used: HDMI, MIPI, Ethernet, SATA, audio codec. No output port (decision 2026-11-17).
@@ -180,6 +181,44 @@ Power budget with both ports charging: module 10–12 W, modems up to 2× 7 W pe
 - Status LED: XL-1615RGBC-RF (C965840), common anode on +5V, 470 Ω + 2N7002 per colour, host PWM GPIOs `LED_R/G/B` (100k pull-downs). Footprint drawn from the maker drawing (top view: 1 R, 2 anode, 3 G, 4 B): the EasyEDA footprint swaps G and B
 - Button pad: JST GH 4-pin (C189895): 1 +5V through a SY6280AAC (2.06 A max, `PAD_PWR_EN`), 2 TX (box → pad), 3 RX (pad → box), 4 GND; 100 Ω series and SRV05-4 on the UART. 3.3 V UART levels: the pad MCU must run its I/O at 3.3 V
 
+## Module (`module.kicad_sch`)
+
+Sources: Forlinx Resource Center, OK3588-C & OK3588-C21 (2026-11-25): carrier schematic V1.3 (PDF + Altium), PIN Definition 2025-07-02, PinMUX 2024-12-20, mechanical (DXF, STEP). The Altium PCB imports into KiCad (`kicad-cli pcb import`): its 416 connector pads match the PIN Definition table one by one. **The older PinMUX table swaps P and N on LD46/LD48** (PCIE30_PORT0_REFCLK_IN); the PCB and the new table agree: LD46 = N, LD48 = P.
+
+- 4× Hirose DF40C-100DP-0.4V(51): LU (J801), LD (J802), RU (J803), RD (J804). Land pattern copied from the Forlinx PCB (pads 0.2 × 0.7 mm, rows 3.1 mm apart, 4 mount pads 1.0 × 0.5 mm, unconnected as on theirs). Positions from the module centre: LU (-22, -17), RU (+22, -17), LD (-21.5, +17), RD (+21.5, +17), all rotated 90°. Module 50 × 68 mm, 4× M2 at (±23, ±32): anti-loosening screws, 0.15 N·m (Forlinx vibration test: 10-150 Hz, 5 g, 3 axes)
+- Power: VCC12V_DCIN (7 pins, 5-13 V on our wide-input version) = VSYS, 3× 22 µF. CARRIER_BOARD_EN (3.3 V, 10 k pull-up on the module) now drives the EN of the 3.3 V and 5 V bucks (10 k / 100 k), as the Forlinx carrier does: no carrier rail before the module is up
+- IO voltage: every 3.3 V signal sits on a 3.3 V bank (PMUIO2, VCCIO5, VCCIO6). The 1.8 V banks only carry the Bluetooth UART and wake lines, 1.8 V on the M.2 card too
+- PCIe 3.0 clock: the RK3588 PCIe3 PHY takes an external 100 MHz clock (REFCLK_IN). PI6C557-05 + 25 MHz crystal as Forlinx: CLK0 to the NVMe slot, CLK1 to PORT0, CLK2 to PORT1, 33 Ω series, 49.9 Ω to GND. Own AMS1117-3.3 from +5V (Forlinx: SGM2034)
+- Boot: MASKROM button on BOOT_SARADC_IN0 (RD28), RESET button on RESET_L (LD100). VBUSDET of both OTG controllers tied high (4.7 k + 100 nF, Forlinx)
+
+| Signal | Module pin | Function |
+|---|---|---|
+| I2C_PWR_SDA / SCL (INA3221, LM75B ×2, PCF8563) | LD1 / LD11 | I2C2_M0, PMU domain |
+| LED_R / G / B | LD3 / LD5 / LD13 | PWM2_M0 / PWM4_M0 / PWM5_M1 |
+| DBG_TX / RX | LD7 / LD9 | UART2_M0 debug |
+| PAD_UART_TX / RX, PAD_PWR_EN | LU21 / LU23, LU25 | UART9_M2, GPIO3_C6 |
+| FAN_PWM / TACH / EN | LU58 / LU56 / LU60 | PWM8_M0 / PWM9_M0 (capture) / GPIO |
+| RTC_INT_N | LU1 | GPIO3_C0 |
+| PD_GOOD1_N, PD_GOOD2_N, PWR_WARN_N, PWR_CRIT_N | LU29, LU31, LU35, LU37 | GPIO3 |
+| M1_PWR_EN, M1_ON, M1_RST | RD46, RD48, RD52 | GPIO4 |
+| M2_PWR_EN, M2_ON, M2_RST | RD54, RD66, RD68 | GPIO4 |
+| M1_USB, M2_USB | RD86/88, RD92/94 | USB 2.0 host 0, host 1 |
+| CAM_SSTX / CAM_SSRX | RD83/85, RD79/77 | Type-C1 SuperSpeed lane 1 |
+| CAM_USB, MIC_USB | RU6/4, RU20/18 | Type-C1 OTG, Type-C0 OTG |
+| CAM_CC_EN_N, MIC_VBUS_EN | RD80, RD82 | GPIO4 |
+| NVMe TX0-3 / RX0-3 | LD42/40, 36/34, 18/16, 12/10 / LD60/58, 54/52, 30/28, 24/22 | PCIe 3.0 x4 (lanes 0-1 PORT0, 2-3 PORT1) |
+| PCIE_PERST_N / WAKE_N / CLKREQ_N | RD50 / RD56 / RD60 | PCIE30X4 *_M1 |
+| Wi-Fi TX / RX / REFCLK | LD90/88, LD96/94, LD84/82 | PCIE20_0 |
+| WIFI_PERST_N / WAKE_N / CLKREQ_N / DIS_N | LU15 / LU11 / LU33 / LU17 | PCIE20X1_2 *_M0, GPIO |
+| BT_UART TX / RX / RTS / CTS | LD73 / LD69 / LD77 / LD79 | UART6_M1, 1.8 V |
+| BT_WAKE, WLAN_WAKE | LD27, LD25 | 1.8 V |
+
+Free for later: HDMI, eDP, MIPI, Ethernet, SDMMC, SARADC, USB30_2 (LD89-97) and many GPIOs.
+
+## Wi-Fi (`wifi.kicad_sch`)
+
+M.2 2230 Key E socket (HOAUC HYCW38E-05NGFF-550B, same family as the B and M sockets). PCIe 2.0 x1 on PCIE20_0 with the clock from the module, 100 nF AC caps on host TX. Bluetooth on UART6_M1 with RTS/CTS, straight (1.8 V both sides). W_DISABLE1 = GPIO (4.7 k pull-up), W_DISABLE2 pulled up, PERST 4.7 k, CLKREQ / WAKE 10 k: as the Forlinx carrier. Card: AW-XM458MA (Wi-Fi 6 + BT 5) or AW-CM276MA, both in the Forlinx BSP.
+
 ### New parts (JLCPCB, checked 2026-11-24)
 
 | Part | LCSC | Type |
@@ -199,7 +238,17 @@ Power budget with both ports charging: module 10–12 W, modems up to 2× 7 W pe
 | JST SM04B-GHS-TB | C189895 | Extended |
 | AO3400A, 2N7002, B5819W, 220 nF, 47k, 1M, 200k, 4.7k, 100 Ω | C20917, C8545, C8598, C16772, C25792, C26083, C25764, C25900, C25076 | Basic |
 
-Extended part types so far: 12 (power, after the 5 V swap) + 5 (modems) + 13 = 30, about 90 $ of feeder fees per order (paid once per order, not per board).
+### Module and Wi-Fi parts (JLCPCB, checked 2026-11-25)
+
+| Part | LCSC | Type |
+|---|---|---|
+| Hirose DF40C-100DP-0.4V(51) ×4 | C531031 | Extended |
+| Diodes PI6C557-05BLE | C212303 | Extended, 2 128 in stock |
+| 25 MHz crystal K3A250001210 (12 pF) | C18213377 | Extended |
+| HOAUC HYCW38E-05NGFF-550B (M.2 Key E) | C41430844 | Extended, 344 in stock |
+| AMS1117-3.3, TS-1187A-B-A-B ×2, 33 Ω, 49.9 Ω 1 %, 18 pF | C6186, C318884, C25105, C25120, C1549 | Basic |
+
+Extended part types so far: 12 (power, after the 5 V swap) + 5 (modems) + 13 + 4 (module, Wi-Fi) = 34, about 100 $ of feeder fees per order (paid once per order, not per board).
 
 ## Schematic order
 
@@ -217,12 +266,12 @@ Extended part types so far: 12 (power, after the 5 V swap) + 5 (modems) + 13 = 3
 - Impedances: USB 90 Ω differential, PCIe 85 Ω differential; follow Forlinx's hardware design guide for lengths and via rules
 - The 4 mating connectors are machine-assembled by JLCPCB (0.4 mm pitch, not hand-solderable)
 
-## Forlinx files to get
+## Forlinx files
 
-From the Forlinx Resource Center (account) or from the sales engineer:
+All in hand since 2026-11-25 (Resource Center: forlinx.net/resources/download-center.html, OK3588-C; online manual: docs.forlinx.net/rockchip/ok3588-c). Kept privately, not in this repo:
 
-- OK3588J-C carrier schematic (PDF, and sources if possible) and PCB
-- FET3588J-C hardware design guide and pinout / PinMux table
-- ~~Exact part number of the 4 mating connectors~~: **Hirose DF40C-100DP-0.4V(51)** (male, 100 pins, 0.4 mm), LCSC C531031, in JLCPCB stock (3 586 on 2026-11-24). Footprint still to check against Forlinx's drawing
-- Module mechanical drawing (connector positions, mounting holes)
-- Linux BSP and the flashing tool
+- [x] OK3588-C carrier schematic V1.3 (PDF) and Altium sources + PCB
+- [x] Hardware manual V1.6 (online), PIN Definition and PinMUX tables
+- ~~Exact part number of the 4 mating connectors~~: **Hirose DF40C-100DP-0.4V(51)** (male, 100 pins, 0.4 mm), LCSC C531031, in JLCPCB stock (3 586 on 2026-11-24). Footprint copied from the Forlinx PCB
+- [x] Module mechanical files (DXF top/bottom, STEP)
+- [x] Linux BSP: GitHub org `Forlinx-Embedded` (private repos: buildroot, kernel, u-boot, manifests), flashing tool in the Resource Center
