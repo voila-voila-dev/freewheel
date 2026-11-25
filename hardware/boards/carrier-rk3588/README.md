@@ -13,7 +13,7 @@ Designed in KiCad, starting from Forlinx's reference carrier (OK3588J-C). Protot
   - [x] NVMe, USB (camera + mic), Sensors and UI sheets, rev 0.1: ERC clean, every pin checked in the netlist
   - [x] Module and Wi-Fi sheets, rev 0.1 (2026-11-25): every host-side net now lands on a module pin. ERC: 0 violations on the whole schematic. Netlist checked pin by pin against the Forlinx table (100 GND, 7 VSYS, 82 signals)
 - [x] Placement preview, rev 0.3 (`carrier-rk3588.kicad_pcb`): 291 footprints shelf-packed on a 210 × 150 mm placeholder (not routed); the 4 module connectors and the 4 M2 screws are at their exact Forlinx positions. JLCPCB 6-layer rules (0.09 mm track/space, 0.15 mm drill) in the project file. DRC: no error besides the unrouted connections
-- [ ] Placement against the enclosure
+- [ ] Placement against the enclosure (enclosure concept v0.1 in `hardware/enclosure/box-v0.1`: board 165 × 95 mm, upside down on an aluminium heat-sink base)
 - [ ] Layout (6 layers, impedance-controlled)
 - [ ] Review (DRC, JLCPCB DFM, a second pair of eyes)
 - [ ] Order 5 boards, assembled
@@ -190,6 +190,8 @@ Sources: Forlinx Resource Center, OK3588-C & OK3588-C21 (2026-11-25): carrier sc
 - IO voltage: every 3.3 V signal sits on a 3.3 V bank (PMUIO2, VCCIO5, VCCIO6). The 1.8 V banks only carry the Bluetooth UART and wake lines, 1.8 V on the M.2 card too
 - PCIe 3.0 clock: the RK3588 PCIe3 PHY takes an external 100 MHz clock (REFCLK_IN). PI6C557-05 + 25 MHz crystal as Forlinx: CLK0 to the NVMe slot, CLK1 to PORT0, CLK2 to PORT1, 33 Ω series, 49.9 Ω to GND. Own AMS1117-3.3 from +5V (Forlinx: SGM2034)
 - Boot: MASKROM button on BOOT_SARADC_IN0 (RD28), RESET button on RESET_L (LD100). VBUSDET of both OTG controllers tied high (4.7 k + 100 nF, Forlinx)
+- Flashing through the mic port is safe for the 5 V rail: the SY6280 blocks reverse current when disabled ("At shutdown, OUT can be forced higher than IN", datasheet Rev 0.3), and MIC_VBUS_EN is pulled low in maskrom. Its 150 Ω output discharge draws ~33 mA from the PC meanwhile
+- Module fixing: 4× SMT nut M2 × 1.5 mm (SMTSO2015CTJ, LCSC C2916320, H801-H804, soldered by JLCPCB; 1.5 mm = DF40 mated height) at the module corners. Screws (not assembled): 4× M2 × 4 pan head with pre-applied nylon patch (anti-loosening), 0.15 N·m, as in the Forlinx vibration guide
 
 | Signal | Module pin | Function |
 |---|---|---|
@@ -246,9 +248,10 @@ M.2 2230 Key E socket (HOAUC HYCW38E-05NGFF-550B, same family as the B and M soc
 | Diodes PI6C557-05BLE | C212303 | Extended, 2 128 in stock |
 | 25 MHz crystal K3A250001210 (12 pF) | C18213377 | Extended |
 | HOAUC HYCW38E-05NGFF-550B (M.2 Key E) | C41430844 | Extended, 344 in stock |
+| SMT nut M2 × 1.5 SMTSO2015CTJ ×4 | C2916320 | Extended |
 | AMS1117-3.3, TS-1187A-B-A-B ×2, 33 Ω, 49.9 Ω 1 %, 18 pF | C6186, C318884, C25105, C25120, C1549 | Basic |
 
-Extended part types so far: 12 (power, after the 5 V swap) + 5 (modems) + 13 + 4 (module, Wi-Fi) = 34, about 100 $ of feeder fees per order (paid once per order, not per board).
+Extended part types so far: 12 (power, after the 5 V swap) + 5 (modems) + 13 + 5 (module, Wi-Fi) = 35, about 105 $ of feeder fees per order (paid once per order, not per board).
 
 ## Schematic order
 

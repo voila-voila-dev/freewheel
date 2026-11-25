@@ -1,0 +1,34 @@
+{
+ "outer_mm": [
+  172.0,
+  117.0,
+  36.1
+ ],
+ "body_height_mm": 24.1,
+ "cover_height_mm": 17.1,
+ "checks": [
+  "OK module FET3588J-C: clear of cover (0.0 mm3) and base (0.0 mm3)",
+  "OK modem 1 (M.2 3042): clear of cover (0.0 mm3) and base (0.0 mm3)",
+  "OK modem 2 (M.2 3042): clear of cover (0.0 mm3) and base (0.0 mm3)",
+  "OK NVMe (M.2 2242): clear of cover (0.0 mm3) and base (0.0 mm3)",
+  "OK Wi-Fi (M.2 2230): clear of cover (0.0 mm3) and base (0.0 mm3)",
+  "OK power (PD, bucks): clear of cover (0.0 mm3) and base (0.0 mm3)",
+  "OK USB-C PD in 1: clear of cover (0.0 mm3) and base (0.0 mm3)",
+  "OK USB-C PD in 2: clear of cover (0.0 mm3) and base (0.0 mm3)",
+  "OK USB-C mic: clear of cover (0.0 mm3) and base (0.0 mm3)",
+  "OK USB-C camera: clear of cover (0.0 mm3) and base (0.0 mm3)",
+  "OK board clear of cover (0.0 mm3)",
+  "OK module FET3588J-C: pad gap 1.0 mm between part and pedestal",
+  "OK modem 1 (M.2 3042): pad gap 1.0 mm between part and pedestal",
+  "OK modem 2 (M.2 3042): pad gap 1.0 mm between part and pedestal",
+  "OK NVMe (M.2 2242): pad gap 1.0 mm between part and pedestal"
+ ],
+ "volumes_cm3": {
+  "base_aluminium": 177.2,
+  "cover_pa12": 78.2
+ },
+ "mass_g": {
+  "base_aluminium": 478,
+  "cover_pa12": 79
+ }
+}
