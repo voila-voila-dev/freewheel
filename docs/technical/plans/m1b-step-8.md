@@ -133,3 +133,26 @@ locally before pushing; CI has the last word.
   was one lost control packet.
 - **Conventions**: code and docs in English, one thing per file (`code-style.md`), every
   decision dated in `decisions.md`, chat with Emilien in French.
+
+## Step 1 results (spike, 2026-12-06, read from the noq 1.6.0 sources)
+
+- **Version**: noq is at 1.6.0 (not 1.5.0). Multipath transport parameter `initial_max_path_id`
+  = `0x3e`, code comments cite draft-ietf-quic-multipath-21.
+- **Several local addresses on one connection**: yes. `Connection::open_path(FourTuple, PathStatus, now)`,
+  client side only, one path per modem source address; `close_path` to abandon, then reopen.
+- **Datagram on a chosen path: no.** `datagrams().send(data, drop)` has no path argument; there is
+  one datagram queue per connection. In `poll_transmit`, noq walks the paths in `PathId` order and
+  writes queued datagrams into whichever path can send (validated, congestion window open). The
+  only application lever is `PathStatus`: `Backup` paths carry data only when no `Available` path
+  can. So our arrival-time scheduler cannot pick the path without patching noq.
+- **Per-path stats**: yes. `path_stats(path_id)` gives `rtt`, `cwnd`, `bandwidth_estimate`,
+  `congestion_events`, UDP and frame counters; `rtt(path_id)` and `congestion_state(path_id)` too.
+  Enough to build the `CapacityReport`.
+- **Without Tokio**: yes. `noq-proto` is sans-io and has no Tokio dependency (only `criterion`
+  with `async_tokio` for its benches). It can run in our `net-sys` `poll` loop.
+- **Key-based auth**: rustls 0.23.48 supports raw public keys (RFC 7250); wiring them through noq's
+  crypto config is to check when coding.
+- **Dependencies**: `noq-proto` alone pulls ~115 crates in the tree (rustls, ring, tracing, ...).
+
+What this changes: the measurement can be made two ways, (a) noq as it is, its own path order;
+(b) noq with a small patch, a datagram queue per path, so our scheduler picks. Emilien chooses.
