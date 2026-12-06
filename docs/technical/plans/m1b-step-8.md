@@ -8,13 +8,13 @@ at the end of step 7. Read this whole page, then `roadmap.md` (M1b), `protocol/f
 
 ## Goal
 
-Answer one question before the protocol is frozen: **does Multipath QUIC with datagrams do as
-well as our transport on the bench, for less code of our own to maintain?** If it does, the box
-and the server move to QUIC and our wire format, handshake and path management go. If it does
-not, ours stays and QUIC is written off with numbers, not opinions.
+**Look at what Multipath QUIC with datagrams gives on our bench, next to our transport. That is
+all.** This step measures; it does not decide anything about our protocol. Replacing our
+transport is not on the table (Emilien, 2026-12-06): no switch rule, no verdict that moves the
+box or the server to QUIC. What to do with the numbers, if anything, is Emilien's call, later
+and separately.
 
-This step builds a candidate and a verdict, not a product: the QUIC code lives on its branch and
-in the lab until the verdict says it stays.
+The QUIC code lives on its branch and in the lab only.
 
 ## State at handoff
 
@@ -38,7 +38,7 @@ only if `noq` fails step 1; their multipath support is not checked yet.
 TLS: QUIC needs TLS 1.3, so `rustls` and a crypto provider (`ring` or `aws-lc-rs`) come with
 it. Audits to check and cite, as for `snow`: `rustls` (Cure53, 2020; later reviews if any),
 the provider chosen. This is the dependency cost the research warned about; it is measured
-(build time, binary size, crate count) and goes into the verdict.
+(build time, binary size, crate count) and goes into the results.
 
 ## What must be true for a fair comparison
 
@@ -75,28 +75,25 @@ us**:
   runtime, recorded in `decisions.md` as a lab-only exception.
 - Lab: `SENDER=quic RECEIVER=quic` in `lib/processes.sh`, a key pair per side per run; the pair
   `quic/quic` in `bench-transport.sh`; `bench-transport --gate quic-quic` in CI, **reporting
-  only, not blocking** `main` while the step runs.
+  only, never blocking** `main` while the step runs.
 - Recording upload: a QUIC stream at the lowest priority, as a second pass
   (`quic/quic+recording`), held to the same "100 % of the recording" rule. Only after the live
   pass is judged (below).
 
-## How we decide (to confirm with Emilien)
+## What we measure
 
-Run on the CI runner (ARM64), 3 runs, against **our transport encrypted** (step 7, CI
-45492621563), not only against the baseline:
+Run on the CI runner (ARM64), 3 runs, next to **our transport encrypted** (step 7, CI
+45492621563) and the baseline. Reported side by side, no pass or fail for QUIC:
 
-| Measure | QUIC must |
-|---|---|
-| Intact video, frames lost, longest gap | be within the run-to-run slack of ours on every scenario |
-| Latency p50 / p99 | be equal or lower |
-| Restored link on `link-drop` | come back to an even split (≥ 45 %, the same gate) |
-| Start on time with one control packet lost (QUIC Initial, Handshake) | start on time, any link |
-| CPU per datagram (sender and receiver), binary size, dependency count | be reported; a cost, not a gate |
+| Measure |
+|---|
+| Intact video, frames lost, longest gap, per scenario |
+| Latency p50 / p99 |
+| Share taken back by a restored link on `link-drop` |
+| Start on time with one control packet lost (QUIC Initial, Handshake) |
+| CPU per datagram (sender and receiver), binary size, dependency count, build time |
 
-Proposed rule: **QUIC replaces ours only if it is on par or better on every live measure.** A tie
-on the bench is not enough to switch: ours is already built, tested and tuned, and QUIC would
-bring TLS, a large dependency tree and a stack we do not control (research recommendation 9).
-On a tie, the cost line and the recording pass decide, with Emilien.
+No rule turns these numbers into a switch. They are written down and shown to Emilien.
 
 ## Steps
 
@@ -120,10 +117,10 @@ locally before pushing; CI has the last word.
    link in turn; no late start.
 6. CI: `--gate quic-quic` reporting; 3 runs; numbers into `freewheel.md` ("Alternative to
    evaluate" becomes "Multipath QUIC, measured").
-7. If the live pass is on par: the recording pass. Otherwise skip it.
-8. Verdict in `decisions.md` and `roadmap.md` (step 8 ✅ with the CI run). If ours stays, the
-   QUIC code stays on branch `m1b-step-8` (as step 4's did) and does not merge; only the docs
-   and the verdict go into `main`.
+7. The recording pass only if Emilien asks for it after seeing the live numbers.
+8. Results in `freewheel.md` and `roadmap.md` (step 8 ✅ with the CI run), as a measurement, not
+   a verdict. The QUIC code stays on branch `m1b-step-8` (as step 4's did) and does not merge;
+   only the docs with the numbers go into `main`.
 
 ## Lessons from steps 5 to 7 (save yourself the time)
 
