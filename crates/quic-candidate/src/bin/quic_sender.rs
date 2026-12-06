@@ -31,6 +31,7 @@ use quic_candidate::transport::transport_config;
 use quic_candidate::{SERVER_NAME, tls};
 use tokio::net::UdpSocket;
 use tokio::signal::unix::{SignalKind, signal};
+use tokio::time::MissedTickBehavior;
 
 /// How often a missing path is opened again, and dead ones forgotten.
 const REOPEN_INTERVAL: Duration = Duration::from_millis(500);
@@ -38,6 +39,11 @@ const REOPEN_INTERVAL: Duration = Duration::from_millis(500);
 const CAPACITY_INTERVAL: Duration = Duration::from_millis(100);
 /// A handshake that has not finished by then is started again (the first Initial may be lost).
 const HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(3);
+/// A path opened this long ago that has received nothing is closed and opened again: one opened
+/// while its modem was still cut is never validated, and noq keeps it open (lab, 2026-12-06).
+const VALIDATION_TIMEOUT: Duration = Duration::from_secs(2);
+/// How often each path's state goes to the log, for reading a run afterwards.
+const PATH_LOG_INTERVAL: Duration = Duration::from_secs(1);
 /// Largest SRT packet, with room to spare.
 const MAX_SRT_PACKET_BYTES: usize = 2048;
 
@@ -171,10 +177,14 @@ async fn carry(
     hangup: &mut tokio::signal::unix::Signal,
 ) -> String {
     let mut sources = read_source_list(source_list).unwrap_or_default();
-    let mut paths: HashMap<Ipv4Addr, PathId> = HashMap::new();
+    let mut paths: HashMap<Ipv4Addr, OpenedPath> = HashMap::new();
     let mut first_path_open = true;
     let mut reopen = tokio::time::interval(REOPEN_INTERVAL);
     let mut report = tokio::time::interval(CAPACITY_INTERVAL);
+    let mut path_log = tokio::time::interval(PATH_LOG_INTERVAL);
+    for timer in [&mut reopen, &mut report, &mut path_log] {
+        timer.set_missed_tick_behavior(MissedTickBehavior::Delay);
+    }
     let mut counters = Counters::default();
     let mut last_report = Instant::now();
     let mut buffer = vec![0u8; MAX_SRT_PACKET_BYTES];
@@ -202,29 +212,8 @@ async fn carry(
                     Err(error) => return error.to_string(),
                 }
             }
-            _ = reopen.tick() => {
-                paths.retain(|_, id| connection.path(*id).is_some_and(|path| path.status().is_ok()));
-                for &source in &sources {
-                    if paths.contains_key(&source) {
-                        continue;
-                    }
-                    let network = FourTuple::new(receiver, Some(IpAddr::V4(source)));
-                    if let Some(id) = connection.open_path(network, PathStatus::Available).path_id() {
-                        paths.insert(source, id);
-                    }
-                }
-                let established = paths
-                    .values()
-                    .any(|id| connection.path_stats(*id).is_some_and(|stats| stats.udp_rx.datagrams > 0));
-                if first_path_open
-                    && established
-                    && let Some(path) = connection.path(PathId::ZERO)
-                    && path.close().is_ok()
-                {
-                    first_path_open = false;
-                    eprintln!("quic-sender: handshake path closed, {} modem paths", paths.len());
-                }
-            }
+            _ = reopen.tick() => maintain_paths(connection, &sources, &mut paths, receiver, &mut first_path_open),
+            _ = path_log.tick() => log_paths(connection, &paths),
             _ = report.tick() => {
                 if let Some((path, socket)) = capacity {
                     let now = Instant::now();
@@ -232,7 +221,7 @@ async fn carry(
                     last_report = now;
                     let live: Vec<PathCapacity> = paths
                         .values()
-                        .filter_map(|id| connection.path_stats(*id))
+                        .filter_map(|opened| connection.path_stats(opened.id))
                         .map(|stats| PathCapacity {
                             bandwidth_estimate_bps: stats.bandwidth_estimate,
                             congestion_window_bytes: stats.cwnd,
@@ -255,9 +244,9 @@ async fn carry(
             }
             _ = hangup.recv() => {
                 sources = read_source_list(source_list).unwrap_or_default();
-                paths.retain(|source, id| {
+                paths.retain(|source, opened| {
                     let keep = sources.contains(source);
-                    if !keep && let Some(path) = connection.path(*id) {
+                    if !keep && let Some(path) = connection.path(opened.id) {
                         let _ = path.close();
                     }
                     keep
@@ -265,5 +254,95 @@ async fn carry(
                 eprintln!("quic-sender: sources reloaded, {} addresses", sources.len());
             }
         }
+    }
+}
+
+/// One line per path: source, id, round trip, window, noq's estimate, bytes sent and lost.
+fn log_paths(connection: &Connection, paths: &HashMap<Ipv4Addr, OpenedPath>) {
+    let mut sources: Vec<_> = paths.iter().collect();
+    sources.sort_by_key(|(source, _)| **source);
+    let line: Vec<String> = sources
+        .into_iter()
+        .map(
+            |(source, OpenedPath { id, .. })| match connection.path_stats(*id) {
+                Some(stats) => format!(
+                    "{source} #{id} rtt={}ms cwnd={} bw={} tx={} lost={}",
+                    stats.rtt.as_millis(),
+                    stats.cwnd,
+                    stats.bandwidth_estimate.unwrap_or(0),
+                    stats.udp_tx.bytes,
+                    stats.lost_bytes,
+                ),
+                None => format!("{source} #{id} gone"),
+            },
+        )
+        .collect();
+    eprintln!("quic-sender: paths {}", line.join(" | "));
+}
+
+/// A path the sender opened for one source.
+struct OpenedPath {
+    id: PathId,
+    opened_at: Instant,
+}
+
+impl OpenedPath {
+    /// Whether the path still counts: open, and validated or still within [`VALIDATION_TIMEOUT`].
+    fn alive(&self, connection: &Connection, now: Instant) -> bool {
+        let Some(path) = connection.path(self.id) else {
+            return false;
+        };
+        if path.status().is_err() {
+            return false;
+        }
+        let answered = connection
+            .path_stats(self.id)
+            .is_some_and(|stats| stats.udp_rx.datagrams > 0);
+        if answered || now.duration_since(self.opened_at) < VALIDATION_TIMEOUT {
+            return true;
+        }
+        let _ = path.close();
+        false
+    }
+}
+
+/// Forgets dead paths (closing those never validated), opens one for each source without one,
+/// and closes the handshake's path once a modem path has answered.
+fn maintain_paths(
+    connection: &Connection,
+    sources: &[Ipv4Addr],
+    paths: &mut HashMap<Ipv4Addr, OpenedPath>,
+    receiver: SocketAddr,
+    first_path_open: &mut bool,
+) {
+    let now = Instant::now();
+    paths.retain(|_, opened| opened.alive(connection, now));
+    for &source in sources {
+        if paths.contains_key(&source) {
+            continue;
+        }
+        let network = FourTuple::new(receiver, Some(IpAddr::V4(source)));
+        if let Some(id) = connection
+            .open_path(network, PathStatus::Available)
+            .path_id()
+        {
+            paths.insert(source, OpenedPath { id, opened_at: now });
+        }
+    }
+    let established = paths.values().any(|opened| {
+        connection
+            .path_stats(opened.id)
+            .is_some_and(|stats| stats.udp_rx.datagrams > 0)
+    });
+    if *first_path_open
+        && established
+        && let Some(path) = connection.path(PathId::ZERO)
+        && path.close().is_ok()
+    {
+        *first_path_open = false;
+        eprintln!(
+            "quic-sender: handshake path closed, {} modem paths",
+            paths.len()
+        );
     }
 }

@@ -14,9 +14,10 @@ pub const DEFAULT_SEND_BUFFER_BYTES: usize = 1024 * 1024;
 /// Keep-alive on each path: often enough to notice a dead modem within the idle timeout.
 pub const DEFAULT_KEEP_ALIVE: Duration = Duration::from_millis(250);
 
-/// A path silent this long is abandoned (and reopened when its modem answers), like our
-/// transport sets a mute link aside in under a second.
-pub const DEFAULT_PATH_IDLE_TIMEOUT: Duration = Duration::from_secs(1);
+/// A path silent this long is abandoned (and reopened when its modem answers). noq sets none
+/// (a dead path would stay forever); 1 s abandoned a bursty link over and over in the lab
+/// (`real-ride`, 2026-12-06), each reopen starting from a small window, so 3 s.
+pub const DEFAULT_PATH_IDLE_TIMEOUT: Duration = Duration::from_secs(3);
 
 /// The whole connection gives up only after this long with no path at all.
 pub const CONNECTION_IDLE_TIMEOUT: Duration = Duration::from_secs(60);
