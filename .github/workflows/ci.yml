@@ -186,7 +186,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Bench every combination, 3 runs, one scenario at a time
-        run: labs/srtla-capture/bench-transport.sh 3 1
+        # quic/quic: M1b step 8, a measurement only (plans/m1b-step-8.md), reported, never a gate.
+        run: labs/srtla-capture/bench-transport.sh 3 1 upstream/upstream freewheel/freewheel upstream/irlserver transport/transport transport/transport+recording quic/quic
       - name: Summary
         run: |
           set -o pipefail
@@ -195,6 +196,19 @@ jobs:
         run: cargo run --release -p packet-capture --bin bench-transport -- .cache/transport-bench --gate transport-transport
       - name: Gate (the recording upload delivers the whole recording)
         run: cargo run --release -p packet-capture --bin bench-transport -- .cache/transport-bench --recording transport-transport+recording
+      - name: Multipath QUIC next to the baseline (M1b step 8, reported only)
+        continue-on-error: true
+        run: cargo run --release -p packet-capture --bin bench-transport -- .cache/transport-bench --gate quic-quic | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Start on time with the first packet or answer lost, ours and QUIC (reported only)
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          for pair in transport/transport quic/quic; do
+            RECEIVER=${pair%/*} SENDER=${pair#*/} DISCARD_VIDEO=1 CAPTURE_SNAPLEN=96 \
+              CAPTURES_DIR="$PWD/.cache/start-checks/${pair%/*}-${pair#*/}/run-1" \
+              labs/srtla-capture/run-all.sh 1 first-packet-lost first-answer-lost
+          done
+          cargo run --release -p packet-capture --bin bench-transport -- .cache/start-checks | tee -a "$GITHUB_STEP_SUMMARY"
       - if: always()
         uses: actions/upload-artifact@v4
         with:

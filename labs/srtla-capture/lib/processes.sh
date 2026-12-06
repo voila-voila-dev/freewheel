@@ -16,8 +16,9 @@ case "${SENDER:-upstream}" in
 	freewheel) readonly SENDER_PROGRAM=/opt/freewheel/bonding-sender ;;
 	irlserver) readonly SENDER_PROGRAM=/opt/irlserver/srtla_send ;;
 	transport) readonly SENDER_PROGRAM=/opt/freewheel/freewheel-sender ;;
+	quic) readonly SENDER_PROGRAM=/opt/freewheel/quic-sender ;;
 	*)
-		echo "unknown SENDER=$SENDER (upstream, freewheel, irlserver or transport)" >&2
+		echo "unknown SENDER=$SENDER (upstream, freewheel, irlserver, transport or quic)" >&2
 		exit 2
 		;;
 esac
@@ -28,8 +29,9 @@ case "${RECEIVER:-upstream}" in
 	upstream) readonly RECEIVER_PROGRAM=$SRTLA/srtla_rec ;;
 	freewheel) readonly RECEIVER_PROGRAM=/opt/freewheel/bonding-receiver ;;
 	transport) readonly RECEIVER_PROGRAM=/opt/freewheel/freewheel-receiver ;;
+	quic) readonly RECEIVER_PROGRAM=/opt/freewheel/quic-receiver ;;
 	*)
-		echo "unknown RECEIVER=$RECEIVER (upstream, freewheel or transport)" >&2
+		echo "unknown RECEIVER=$RECEIVER (upstream, freewheel, transport or quic)" >&2
 		exit 2
 		;;
 esac
@@ -37,7 +39,10 @@ esac
 # default with SENDER=transport, M1b step 5): our lab-encoder (crates/h264-encoder), whose bitrate
 # follows the capacity reports freewheel-sender sends to $CAPACITY_SOCKET_PREFIX.<s>.sock, with
 # $BITRATE as its ceiling. Either way ffmpeg makes the test pattern, the audio and the MPEG-TS. LAB_ENCODER_LOG_REPORTS=1 also marks every report.
-if [ "${SENDER:-upstream}" = transport ]; then ENCODER=${ENCODER:-adaptive}; else ENCODER=${ENCODER:-fixed}; fi
+case "${SENDER:-upstream}" in
+	transport | quic) ENCODER=${ENCODER:-adaptive} ;;
+	*) ENCODER=${ENCODER:-fixed} ;;
+esac
 case "$ENCODER" in
 	fixed | adaptive) readonly ENCODER ;;
 	*)
@@ -98,6 +103,27 @@ esac
 FREEWHEEL_CIPHER=${FREEWHEEL_CIPHER:-}
 FREEWHEEL_REPLAY_WINDOW_PACKETS=${FREEWHEEL_REPLAY_WINDOW_PACKETS:-}
 
+# M1b step 8, a measurement only (docs/technical/plans/m1b-step-8.md): SENDER=quic and
+# RECEIVER=quic run the Multipath QUIC candidate (crates/quic-candidate, noq as it is), which only
+# talk to each other. Same keys as ours, made by quic-keygen: TLS raw public keys, the server's
+# pinned by each box, the boxes' listed for the server. Its handshake leaves on the box's default
+# route, which start_sender points at the sender's first link (the lab has none otherwise).
+readonly QUIC_KEYGEN=/opt/freewheel/quic-keygen
+readonly QUIC_KEYS_DIR=/tmp/quic-keys
+
+# make_quic_keys: the run's QUIC keys, once.
+make_quic_keys() {
+	if [ -s "$QUIC_KEYS_DIR/authorized" ]; then return; fi
+	mkdir -p "$QUIC_KEYS_DIR"
+	"$QUIC_KEYGEN" --force "$QUIC_KEYS_DIR/server.key" > /dev/null
+	: > "$QUIC_KEYS_DIR/authorized.new"
+	for sender in $(seq 1 "$MAX_SENDERS"); do
+		echo "$("$QUIC_KEYGEN" --force "$QUIC_KEYS_DIR/box.$sender.key") sender-$sender" >> "$QUIC_KEYS_DIR/authorized.new"
+	done
+	mv "$QUIC_KEYS_DIR/authorized.new" "$QUIC_KEYS_DIR/authorized"
+	mark "QUIC keys made"
+}
+
 # make_keys: the run's keys, once (the receiver and every sender share $KEYS_DIR).
 make_keys() {
 	if [ -s "$KEYS_DIR/authorized" ]; then return; fi
@@ -140,7 +166,13 @@ start_receiver() {
 		private_key=$KEYS_DIR/server.key
 		authorized=$KEYS_DIR/authorized
 	fi
-	FREEWHEEL_RECORDING_DIR="$copies" FREEWHEEL_PLAINTEXT="$FREEWHEEL_PLAINTEXT" \
+	if [ "${RECEIVER:-upstream}" = quic ]; then
+		make_quic_keys
+		private_key=$QUIC_KEYS_DIR/server.key
+		authorized=$QUIC_KEYS_DIR/authorized
+	fi
+	QUIC_PRIVATE_KEY="$private_key" QUIC_AUTHORIZED_KEYS="$authorized" \
+		FREEWHEEL_RECORDING_DIR="$copies" FREEWHEEL_PLAINTEXT="$FREEWHEEL_PLAINTEXT" \
 		FREEWHEEL_PRIVATE_KEY="$private_key" FREEWHEEL_AUTHORIZED_KEYS="$authorized" \
 		FREEWHEEL_CIPHER="$FREEWHEEL_CIPHER" FREEWHEEL_REPLAY_WINDOW_PACKETS="$FREEWHEEL_REPLAY_WINDOW_PACKETS" \
 		in_server "$RECEIVER_PROGRAM" "$SRTLA_PORT" 127.0.0.1 "$SRT_LISTENER_PORT" 2>> "$OUT/$SCENARIO.receiver.log" &
@@ -175,13 +207,20 @@ start_sender() {
 		private_key=$KEYS_DIR/box.$sender.key
 		server_key=$KEYS_DIR/server.key.pub
 	fi
+	if [ "${SENDER:-upstream}" = quic ]; then
+		make_quic_keys
+		private_key=$QUIC_KEYS_DIR/box.$sender.key
+		server_key=$QUIC_KEYS_DIR/server.key.pub
+		ip -n box route replace default via "10.$1.0.1" dev "m$1"
+	fi
 	if [ "$ENCODER" = adaptive ]; then
 		max_video_bps=$(bitrate_bps "$BITRATE")
 		audio_bps=$AUDIO_BPS
 	fi
 	(
 		status=0
-		FREEWHEEL_CAPACITY_SOCKET="$CAPACITY_SOCKET_PREFIX.$sender.sock" \
+		QUIC_PRIVATE_KEY="$private_key" QUIC_SERVER_PUBLIC_KEY="$server_key" \
+			FREEWHEEL_CAPACITY_SOCKET="$CAPACITY_SOCKET_PREFIX.$sender.sock" \
 			FREEWHEEL_MAX_VIDEO_BPS="$max_video_bps" FREEWHEEL_AUDIO_BPS="$audio_bps" \
 			FREEWHEEL_RECORDING="$recording" FREEWHEEL_PLAINTEXT="$FREEWHEEL_PLAINTEXT" \
 			FREEWHEEL_PRIVATE_KEY="$private_key" FREEWHEEL_SERVER_PUBLIC_KEY="$server_key" \

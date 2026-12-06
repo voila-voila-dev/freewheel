@@ -157,6 +157,19 @@ The sender gets `FREEWHEEL_PRIVATE_KEY=/tmp/freewheel-keys/box.<s>.key` and
 `FREEWHEEL_AUTHORIZED_KEYS=/tmp/freewheel-keys/authorized`. A side in one mode reads nothing of
 the other's: `FREEWHEEL_PLAINTEXT` goes to both.
 
+### Multipath QUIC (M1b step 8, a measurement only)
+
+`SENDER=quic RECEIVER=quic` run `quic-sender` and `quic-receiver` (`crates/quic-candidate`): the
+SRT stream over one Multipath QUIC connection (noq 1.6.0 as it is), one path per modem, as
+datagrams QUIC never resends. Keys per run by `quic-keygen` (TLS raw public keys), the
+handshake on the box's default route (link 1 of the sender), the same capacity reports to the
+adaptive encoder. `bench-transport.sh 3 1 … quic/quic` puts it in the bench; `--gate quic-quic`
+reports it next to the baseline, never blocking. `first-packet-lost` and `first-answer-lost`
+drop the box's first packet, then the receiver's first answer, on link 1: the stream must
+start on time. Settings: `QUIC_SEND_BUFFER_BYTES` (default: 500 ms of the encoder's ceiling,
+the cap our transport puts on late sends), `QUIC_KEEP_ALIVE_MS` (250), `QUIC_PATH_IDLE_TIMEOUT_MS`
+(1000).
+
 ### Frame times and latency
 
 `frame-times` (`crates/packet-capture`, built for Linux by `run-all.sh` and mounted with ours)

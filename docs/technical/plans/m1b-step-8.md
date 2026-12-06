@@ -156,3 +156,6 @@ locally before pushing; CI has the last word.
 
 What this changes: the measurement can be made two ways, (a) noq as it is, its own path order;
 (b) noq with a small patch, a datagram queue per path, so our scheduler picks. Emilien chooses.
+
+**Emilien's choice (2026-12-06): (a), noq as it is.** No patch to noq. Our arrival-time scheduler
+is not used; the capacity report to the encoder is still built from noq's per-path stats.

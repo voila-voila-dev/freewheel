@@ -40,7 +40,7 @@ mkdir -p "$out/runs" "$root/.cache/lab-target"
 docker run --rm -v "$root:/src" -w /src -v freewheel-cargo-registry:/usr/local/cargo/registry \
 	-e CARGO_TARGET_DIR=/src/.cache/lab-target rust:1.94.0-slim-trixie \
 	sh -c "apt-get update -qq && apt-get install --yes -qq --no-install-recommends libx264-dev > /dev/null \
-		&& cargo build --quiet --release --locked -p bonding-receiver -p bonding-sender -p freewheel-noise -p h264-encoder \
+		&& cargo build --quiet --release --locked -p bonding-receiver -p bonding-sender -p freewheel-noise -p h264-encoder -p quic-candidate \
 		&& cargo build --quiet --release --locked -p packet-capture --bin frame-times --bin recording-check"
 mounts=(-v "$root/.cache/lab-target/release:/opt/freewheel:ro")
 

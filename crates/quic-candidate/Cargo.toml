@@ -1,0 +1,36 @@
+[package]
+name = "quic-candidate"
+description = "M1b step 8 measurement only: the live stream over Multipath QUIC (noq), as it is, on our bench"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[[bin]]
+name = "quic-sender"
+path = "src/bin/quic_sender.rs"
+
+[[bin]]
+name = "quic-receiver"
+path = "src/bin/quic_receiver.rs"
+
+[[bin]]
+name = "quic-keygen"
+path = "src/bin/quic_keygen.rs"
+
+# The only crate allowed these dependencies (decisions.md, 2026-12-06): a measurement, never merged.
+[dependencies]
+bitrate-control = { path = "../bitrate-control" }
+bonding-receiver = { path = "../bonding-receiver" }
+bonding-sender = { path = "../bonding-sender" }
+bytes = "1"
+noq = { version = "=1.6.0", default-features = false, features = ["runtime-tokio", "rustls-ring"] }
+ring = "0.17"
+rustls = { version = "0.23.48", default-features = false, features = ["ring", "std"] }
+tokio = { version = "1", features = ["rt", "net", "time", "signal", "macros"] }
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+tokio = { version = "1", features = ["rt", "macros", "time"] }
