@@ -5,7 +5,7 @@ use std::net::{Ipv4Addr, SocketAddrV4, UdpSocket};
 
 use net_sys::set_send_buffer_bytes;
 
-use crate::srtla::{IoFailure, LinkHandle, SenderEvent, SenderIo};
+use crate::srtla::{IoFailure, LinkHandle, SafeRecording, SenderEvent, SenderIo};
 
 use super::log_line::log_line;
 use super::recording_file::RecordingFile;
@@ -139,8 +139,14 @@ impl SenderIo for UdpIo {
         sent_whole(&self.listen.send_to(datagram, caller), datagram.len())
     }
 
-    fn recording_bytes(&mut self) -> Option<u64> {
-        self.recording.as_mut().and_then(RecordingFile::len_bytes)
+    fn recording(&mut self) -> Option<SafeRecording> {
+        self.recording.as_mut().and_then(RecordingFile::safe)
+    }
+
+    fn renew_recording_id(&mut self) {
+        if let Some(recording) = &self.recording {
+            recording.renew_id();
+        }
     }
 
     fn read_recording(&mut self, offset: u64, out: &mut [u8]) -> Result<(), IoFailure> {

@@ -55,8 +55,8 @@ disagree with the server's.
   and creation time. If they no longer match (another file under the same name), it is a new
   recording. An id lost or damaged costs a full upload, never a mixed-up copy.
 - **Only bytes safe on the box's own disk go up.** After a power cut a file can come back
-  shorter than what was read from it. A thread of its own calls `fdatasync` every second and
-  publishes the safe length; the transport thread never waits for the disk. A file that is
+  shorter than what was read from it. A thread of its own calls `fdatasync` every 500 ms (a slow
+  disk then does not read as a recording that ended) and publishes the safe length; the transport thread never waits for the disk. A file that is
   nevertheless shorter than the server's copy is a new recording.
 - **Never gives up**: `DRAIN_S` goes. The box never deletes a recording in this step; the status
   says which ones are safe on the server.
@@ -144,9 +144,9 @@ locally before pushing; CI has the last word.
 
 1. ✅ **Wire**: the three payloads in `bonding-protocol`, with the usual proofs (exact layouts, round
    trips, fuzzing, no allocation).
-2. **Server**: the copy, its map, the writer thread, State. Tests on a fake disk that loses what was
+2. ✅ **Server**: the copy, its map, the writer thread, State. Tests on a fake disk that loses what was
    not synced: a crash between any two operations never leaves a map that says too much.
-3. **Box, one recording**: identity, safe length, Open / State, starting again from a State. Tests on
+3. ✅ **Box, one recording**: identity, safe length, Open / State, starting again from a State. Tests on
    the simulated network: box restart, server restart, both, a lost Open, a lost State, a failed
    write.
 4. **Box, the folder**: order, new files, unreadable files, a file replaced under the same name.

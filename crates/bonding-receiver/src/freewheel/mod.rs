@@ -4,12 +4,13 @@
 //!
 //! [`Receiver`] decides; it reuses the SRTLA mode's [`ReceiverIo`] port (sockets, logs), a
 //! session standing where SRTLA has a group. With a recording ([`Receiver::enable_recording`]),
-//! it keeps the chunks each session uploads in the background class, through
-//! [`ReceiverIo::write_recording`], and acknowledges them. Nothing allocates per packet.
+//! it keeps the chunks of the recordings each box opens, through
+//! [`ReceiverIo::write_recording`], acknowledges them, and says what of them is on disk. Nothing allocates per packet.
 
 mod encryption_settings;
 mod limits;
 mod link;
+mod open_recording;
 mod receiver;
 mod recent_chunks;
 mod recording_settings;

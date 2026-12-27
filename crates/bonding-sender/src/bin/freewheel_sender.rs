@@ -9,7 +9,9 @@
 //!
 //! With `FREEWHEEL_RECORDING=<path>`, it uploads that recording on the links' spare capacity
 //! (the background class); every number of the upload is a `FREEWHEEL_RECORDING_*` variable
-//! (`bonding_sender::freewheel::RecordingSettings`). Without it, no upload.
+//! (`bonding_sender::freewheel::RecordingSettings`). The server says what it already has, so a
+//! restart of either side sends only the rest; the recording's id is kept beside it, in
+//! `.upload/`. Without it, no upload.
 //!
 //! Encrypted by default (wire format v1): `FREEWHEEL_PRIVATE_KEY` (the box's key file),
 //! `FREEWHEEL_SERVER_PUBLIC_KEY` (the server's public key file), `FREEWHEEL_CIPHER`
@@ -93,7 +95,9 @@ fn run(arguments: &[String]) -> Result<(), String> {
         .map_err(|error| error.to_string())?;
     if let Some(settings) = &recording {
         sender.enable_recording(settings);
-        io = io.with_recording(RecordingFile::new(settings.path.clone()));
+        let recording = RecordingFile::start(settings.path.clone())
+            .map_err(|error| format!("cannot start the recording's thread: {error}"))?;
+        io = io.with_recording(recording);
     }
     eprintln!(
         "freewheel-sender: SRT on port {}, receiver at {receiver}, {}{}{}{}",

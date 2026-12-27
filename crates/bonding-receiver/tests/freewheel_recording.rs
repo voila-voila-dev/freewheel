@@ -7,12 +7,14 @@ use std::path::PathBuf;
 
 use bonding_protocol::freewheel::{
     BackgroundPayload, Data, Header, MAX_DATA_PAYLOAD_LEN, MAX_DATAGRAM_LEN,
-    MAX_RECORDING_CHUNK_LEN, Packet, RecordingChunk, SequenceRange, TrafficClass,
+    MAX_RECORDING_CHUNK_LEN, Packet, RecordingChunk, RecordingId, RecordingOpen, RecordingStatus,
+    SequenceRange, TrafficClass,
 };
 use bonding_receiver::freewheel::{
     ACK_EVERY_PACKETS, GroupHandle, IoFailure, Receiver, ReceiverIo, RecordingSettings,
 };
-use bonding_receiver::server::{RecordingWriter, recording_copy_path};
+use bonding_receiver::recording::{RecordingKey, StoredRecording};
+use bonding_receiver::server::RecordingWriter;
 
 /// A receiver's outside world with the recording in memory.
 #[derive(Default)]
@@ -21,6 +23,9 @@ struct MemoryIo {
     to_srt: Vec<Vec<u8>>,
     copy: Vec<u8>,
     writes: usize,
+    /// Questions about a recording, with its length once ended.
+    questions: Vec<(RecordingKey, Option<u64>)>,
+    answers: Vec<StoredRecording>,
     /// Writes refused from now on.
     full: bool,
 }
@@ -44,11 +49,11 @@ impl ReceiverIo for MemoryIo {
     }
     fn write_recording(
         &mut self,
-        session_id: u64,
+        key: RecordingKey,
         offset: u64,
         bytes: &[u8],
     ) -> Result<(), IoFailure> {
-        assert_eq!(session_id, HEADER.session_id);
+        assert_eq!(key, KEY);
         if self.full {
             return Err(IoFailure);
         }
@@ -60,6 +65,17 @@ impl ReceiverIo for MemoryIo {
         self.copy[start..end].copy_from_slice(bytes);
         self.writes += 1;
         Ok(())
+    }
+    fn open_recording(
+        &mut self,
+        key: RecordingKey,
+        ended_bytes: Option<u64>,
+    ) -> Result<(), IoFailure> {
+        self.questions.push((key, ended_bytes));
+        Ok(())
+    }
+    fn next_stored_recording(&mut self) -> Option<StoredRecording> {
+        self.answers.pop()
     }
 }
 
@@ -81,6 +97,26 @@ const HEADER: Header = Header {
     session_id: 0xC0FF_EE00,
     link_id: 0,
 };
+
+const ID: RecordingId = RecordingId::from_bytes([3; RecordingId::LEN]);
+const KEY: RecordingKey = RecordingKey {
+    owner: None,
+    id: ID,
+};
+/// Sequence of the packet that opens the recording: far from the chunks'.
+const OPEN_SEQUENCE: u32 = 1_000_000;
+
+fn open(number: u16, id: RecordingId, ended_bytes: Option<u64>) -> Vec<u8> {
+    let mut payload = [0u8; MAX_DATA_PAYLOAD_LEN];
+    let len = BackgroundPayload::Open(RecordingOpen {
+        number,
+        id,
+        ended_bytes,
+    })
+    .encode(&mut payload)
+    .unwrap_or(0);
+    packet(OPEN_SEQUENCE, TrafficClass::Background, &payload[..len])
+}
 
 fn packet(sequence: u32, class: TrafficClass, payload: &[u8]) -> Vec<u8> {
     let mut out = [0u8; MAX_DATAGRAM_LEN];
@@ -125,6 +161,11 @@ fn joined(recording: bool) -> (Receiver, MemoryIo) {
     let mut join = [0u8; MAX_DATAGRAM_LEN];
     let len = Packet::Join(HEADER).encode(&mut join).unwrap_or(0);
     receiver.handle_link_datagram(0, LINK, &join[..len], &mut io);
+    if recording {
+        receiver.handle_link_datagram(0, LINK, &open(0, ID, None), &mut io);
+        // The open's own acknowledgement, so the tests count from their first chunk.
+        receiver.housekeeping(1_000_000, &mut io);
+    }
     io.to_links.clear();
     (receiver, io)
 }
@@ -253,7 +294,7 @@ fn without_a_recording_background_data_is_dropped_as_before() {
 #[test]
 fn malformed_background_data_is_counted_and_nothing_else() {
     let (mut receiver, mut io) = joined(true);
-    for (sequence, payload) in [[0x02, 0, 0], [0x00, 1, 0], [0x01, 0, 0], [0x00, 0, 0]]
+    for (sequence, payload) in [[0x04, 0, 0], [0x00, 1, 0], [0x01, 0, 0], [0x00, 0, 0]]
         .iter()
         .enumerate()
     {
@@ -269,52 +310,155 @@ fn malformed_background_data_is_counted_and_nothing_else() {
     assert_eq!(io.take_ack_ranges(), [Vec::<SequenceRange>::new()]);
 }
 
+/// The recording states the receiver sent so far, as (number, contiguous bytes, status).
+fn states(io: &MemoryIo) -> Vec<(u16, u64, RecordingStatus)> {
+    io.to_links
+        .iter()
+        .filter_map(|datagram| match Packet::decode(datagram) {
+            Ok(Packet::Data(data)) if data.class == TrafficClass::Background => {
+                match BackgroundPayload::decode(data.payload) {
+                    Ok(BackgroundPayload::State(state)) => {
+                        Some((state.number, state.contiguous_bytes, state.status))
+                    }
+                    _ => None,
+                }
+            }
+            _ => None,
+        })
+        .collect()
+}
+
 #[test]
-fn the_writer_puts_each_chunk_at_its_offset_on_disk() {
-    let directory =
-        std::env::temp_dir().join(format!("freewheel-recording-{}", std::process::id()));
+fn a_box_that_asks_is_told_what_the_disk_answered() {
+    let (mut receiver, mut io) = joined(true);
+    io.questions.clear();
+    receiver.handle_link_datagram(1_000_000, LINK, &open(0, ID, Some(50)), &mut io);
+    assert_eq!(io.questions, [(KEY, Some(50))]);
+    assert!(states(&io).is_empty(), "the disk has not answered");
+    let answer = StoredRecording {
+        key: KEY,
+        status: RecordingStatus::Partial,
+        contiguous_bytes: 40,
+        ranges: Vec::new(),
+    };
+    io.answers.push(answer.clone());
+    receiver.housekeeping(1_000_001, &mut io);
+    assert_eq!(states(&io), [(0, 40, RecordingStatus::Partial)]);
+    io.answers.push(answer);
+    receiver.housekeeping(1_000_002, &mut io);
+    assert_eq!(states(&io).len(), 1, "one answer per question");
+}
+
+#[test]
+fn a_server_without_recordings_refuses_them() {
+    let (mut receiver, mut io) = joined(false);
+    receiver.handle_link_datagram(1, LINK, &open(4, ID, None), &mut io);
+    assert_eq!(states(&io), [(4, 0, RecordingStatus::Refused)]);
+}
+
+#[test]
+fn a_chunk_of_nothing_open_goes_nowhere() {
+    let (mut receiver, mut io) = joined(true);
+    let mut payload = [0u8; MAX_DATA_PAYLOAD_LEN];
+    let len = BackgroundPayload::Chunk(RecordingChunk {
+        number: 1,
+        offset: 0,
+        bytes: &[1],
+    })
+    .encode(&mut payload)
+    .unwrap_or(0);
+    let datagram = packet(1, TrafficClass::Background, &payload[..len]);
+    receiver.handle_link_datagram(1_000_000, LINK, &datagram, &mut io);
+    assert_eq!(io.writes, 0);
+}
+
+#[test]
+fn a_number_never_changes_recording() {
+    let (mut receiver, mut io) = joined(true);
+    let other = RecordingId::from_bytes([4; RecordingId::LEN]);
+    receiver.handle_link_datagram(1_000_000, LINK, &open(0, other, None), &mut io);
+    // `write_recording` checks the chunk still goes to the first recording.
+    receiver.handle_link_datagram(1_000_000, LINK, &chunk(1, 0, &[1]), &mut io);
+    assert_eq!(io.writes, 1);
+}
+
+fn temporary_directory(name: &str) -> PathBuf {
+    let directory = std::env::temp_dir().join(format!("freewheel-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&directory);
-    let settings = RecordingSettings::new(directory.clone());
-    let Ok(writer) = RecordingWriter::start(&settings) else {
+    directory
+}
+
+fn start(settings: &RecordingSettings) -> RecordingWriter {
+    let Ok(writer) = RecordingWriter::start(settings) else {
         unreachable!("a temporary directory can be created")
     };
-    let recording = recording();
-    let pieces: Vec<(usize, &[u8])> = recording
-        .chunks(MAX_RECORDING_CHUNK_LEN)
-        .enumerate()
-        .collect();
-    for (index, bytes) in pieces.iter().rev().chain(pieces.iter()) {
-        assert_eq!(
-            writer.write(
-                HEADER.session_id,
-                (*index * MAX_RECORDING_CHUNK_LEN) as u64,
-                bytes
-            ),
-            Ok(())
-        );
+    writer
+}
+
+/// Asks `writer` where the recording stands until it answers.
+fn ask(writer: &RecordingWriter, ended_bytes: Option<u64>) -> StoredRecording {
+    assert_eq!(writer.open(KEY, ended_bytes), Ok(()));
+    loop {
+        if let Some(answer) = writer.next_answer() {
+            return answer;
+        }
+        std::thread::yield_now();
     }
+}
+
+#[test]
+fn the_files_are_found_again_after_a_restart_then_named_whole() {
+    let directory = temporary_directory("recording");
+    let settings = RecordingSettings::new(directory.clone());
+    let recording = recording();
+    let ended = Some(recording.len() as u64);
+    let half = 3 * MAX_RECORDING_CHUNK_LEN;
+    let name = directory.join("plaintext").join(ID.to_string());
+    let send = |writer: &RecordingWriter, from: usize, to: usize| {
+        let pieces: Vec<(usize, &[u8])> = recording[from..to]
+            .chunks(MAX_RECORDING_CHUNK_LEN)
+            .enumerate()
+            .collect();
+        for (index, bytes) in pieces.iter().rev().chain(pieces.iter()) {
+            let offset = (from + index * MAX_RECORDING_CHUNK_LEN) as u64;
+            assert_eq!(writer.write(KEY, offset, bytes), Ok(()));
+        }
+    };
+    let writer = start(&settings);
+    send(&writer, 0, half);
     writer.finish();
-    let copy =
-        std::fs::read(recording_copy_path(&directory, HEADER.session_id)).unwrap_or_default();
-    let _ = std::fs::remove_dir_all(&directory);
+    assert!(name.with_extension("partial").exists());
+
+    let writer = start(&settings);
+    let stored = ask(&writer, ended);
+    assert_eq!(
+        (stored.contiguous_bytes, stored.status),
+        (half as u64, RecordingStatus::Partial)
+    );
+    send(&writer, half, recording.len());
+    writer.finish();
+    let copy = std::fs::read(name.with_extension("recording")).unwrap_or_default();
     assert_eq!(copy, recording);
+    assert!(!name.with_extension("partial").exists());
+
+    let writer = start(&settings);
+    assert_eq!(ask(&writer, ended).status, RecordingStatus::Complete);
+    writer.finish();
+    let _ = std::fs::remove_dir_all(&directory);
 }
 
 #[test]
 fn a_full_writer_refuses_at_once() {
-    let directory =
-        std::env::temp_dir().join(format!("freewheel-recording-full-{}", std::process::id()));
+    let directory = temporary_directory("recording-full");
     let settings = RecordingSettings {
         writer_queue_chunks: 1,
         ..RecordingSettings::new(directory.clone())
     };
-    let Ok(writer) = RecordingWriter::start(&settings) else {
-        unreachable!("a temporary directory can be created")
-    };
+    let writer = start(&settings);
     // The thread drains the queue meanwhile: some writes may be taken, but never all of
     // 10 000 at once into a queue of one, and none blocks.
     let refused = (0..10_000_u64)
-        .filter(|offset| writer.write(1, *offset, &[1]).is_err())
+        .filter(|offset| writer.write(KEY, *offset, &[1]).is_err())
         .count();
     writer.finish();
     let _ = std::fs::remove_dir_all(&directory);

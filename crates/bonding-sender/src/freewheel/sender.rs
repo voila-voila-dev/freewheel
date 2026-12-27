@@ -4,9 +4,9 @@ use std::net::{Ipv4Addr, SocketAddrV4};
 
 use bitrate_control::CapacityReport;
 use bonding_protocol::freewheel::{
-    BackgroundPayload, CloseReason, DATA_HEADER_LEN, Data, Envelope, HandshakeMessage, Header,
+    Ack, BackgroundPayload, CloseReason, DATA_HEADER_LEN, Data, Envelope, HandshakeMessage, Header,
     MAX_DATA_PAYLOAD_LEN, MAX_DATAGRAM_LEN, MAX_RECORDING_CHUNK_LEN, Packet, RecordingChunk,
-    SessionId, TrafficClass,
+    RecordingState, RecordingStatus, SessionId, TrafficClass,
 };
 use freewheel_noise::BoxKeys;
 
@@ -19,7 +19,7 @@ use super::link_estimate::wrapped_us;
 use super::live_activity::LiveActivity;
 use super::probe::{PROBE_GAIN, ProbeTarget, Probing};
 use super::recording_settings::RecordingSettings;
-use super::recording_upload::RecordingUpload;
+use super::recording_transfer::{AnswerOutcome, RecordingTransfer};
 use super::spare_window::SpareWindowSettings;
 use super::wire::{BoxSecurity, Incoming, PacketBytes, Wire};
 use crate::srtla::{LinkHandle, SenderEvent, SenderIo};
@@ -66,10 +66,11 @@ pub struct Sender {
     /// Padding bytes sent so far.
     padding_bytes: u64,
     /// The recording upload, once [`enable_recording`](Self::enable_recording) has been called.
-    recording: Option<RecordingUpload>,
-    /// What the logs were told of the upload: it ended, it finished (delivered or abandoned).
+    recording: Option<RecordingTransfer>,
+    /// What the logs were told of it: it ended, it is safe, the server refuses it.
     recording_ended_reported: bool,
-    recording_finished_reported: bool,
+    recording_safe_reported: bool,
+    recording_refused_reported: bool,
     /// The upload's share of a link's spare room, in per cent, and the queue beyond which it
     /// sends nothing there, in microseconds ([`RecordingSettings`]).
     spare_shares: SpareShares,
@@ -117,7 +118,8 @@ impl Sender {
             padding_bytes: 0,
             recording: None,
             recording_ended_reported: false,
-            recording_finished_reported: false,
+            recording_safe_reported: false,
+            recording_refused_reported: false,
             spare_shares: SpareShares {
                 share_percent: 0,
                 live_ratio_percent: 0,
@@ -160,8 +162,8 @@ impl Sender {
         }
     }
 
-    /// Uploads the recording `io` reads ([`SenderIo::recording_bytes`],
-    /// [`SenderIo::read_recording`]) in the background class (`recording_upload.rs`): its
+    /// Uploads the recording `io` reads ([`SenderIo::recording`], [`SenderIo::read_recording`]) in
+    /// the background class, from what the server says it has (`recording_transfer.rs`): its
     /// chunks take the place of capacity probing's padding, and fill the room the live
     /// traffic leaves in each link's congestion window
     /// ([`fill_spare_capacity`](Self::fill_spare_capacity)).
@@ -171,7 +173,7 @@ impl Sender {
             .chunk_bytes
             .min(self.wire.max_recording_chunk_len());
         let settings = &settings;
-        self.recording = Some(RecordingUpload::new(settings));
+        self.recording = Some(RecordingTransfer::new(settings));
         self.spare_shares = SpareShares {
             share_percent: settings.share_percent,
             live_ratio_percent: settings.live_ratio_percent,
@@ -185,7 +187,7 @@ impl Sender {
 
     /// The recording upload, if enabled.
     #[must_use]
-    pub const fn recording(&self) -> Option<&RecordingUpload> {
+    pub const fn recording(&self) -> Option<&RecordingTransfer> {
         self.recording.as_ref()
     }
 
@@ -225,8 +227,8 @@ impl Sender {
         self.links.retain(|link| {
             let kept = sources.contains(&link.source);
             if !kept {
-                if let Some(upload) = recording.as_mut() {
-                    upload.on_link_lost(link.id);
+                if let Some(transfer) = recording.as_mut() {
+                    transfer.upload_mut().on_link_lost(link.id);
                 }
                 if link.open {
                     let close = Packet::Close {
@@ -380,6 +382,13 @@ impl Sender {
             return;
         }
         match packet {
+            // The background class is between the box and the server, never the SRT caller's.
+            Packet::Data(data) if data.class == TrafficClass::Background => {
+                if let Ok(BackgroundPayload::State(state)) = BackgroundPayload::decode(data.payload)
+                {
+                    self.on_recording_state(now_us, &state, io);
+                }
+            }
             Packet::Data(data) => {
                 if let Some(caller) = self.srt_caller {
                     let _ = io.send_to_srt(caller, data.payload);
@@ -388,86 +397,91 @@ impl Sender {
             Packet::Accept(header) => {
                 if let Some(link) = self.link_by_id(header.link_id) {
                     accept(link, now_us, io);
+                    self.ask_about_recording(now_us);
                 }
             }
-            Packet::Ack(ack) => {
-                if let Some(upload) = &mut self.recording
-                    && self.links.iter().any(|link| link.id == ack.header.link_id)
-                {
-                    upload.on_acknowledged(ack.ranges.iter());
-                    upload.on_link_acknowledged(ack.header.link_id, ack.timing.largest_sequence);
-                }
-                let base_rtt_window_us = self
-                    .recording
-                    .is_some()
-                    .then_some(self.spare_base_rtt_window_us);
-                let live_idle = self.live_activity.idle(now_us, self.spare_idle_live_bps);
-                let (spare_shares, queue_target_us, spare_gain_bytes) = (
-                    self.spare_shares,
-                    self.spare_queue_target_us,
-                    self.spare_gain_bytes,
-                );
-                let stale_in_flight_us = self.stale_in_flight_us;
-                let Some(link) = self.link_by_id(ack.header.link_id) else {
-                    return;
-                };
-                if !link.joined || link.stalled {
-                    accept(link, now_us, io);
-                }
-                let left_flight_bytes = link.in_flight.acknowledge(ack.timing.largest_sequence);
-                if left_flight_bytes > 0 || link.in_flight.is_empty() {
-                    link.in_flight_progress_us = now_us;
-                } else if stale_in_flight_us.is_some_and(|stale_us| {
-                    now_us.saturating_sub(link.in_flight_progress_us) > stale_us
-                }) {
-                    // ACKs keep coming (for keepalives) and none takes these packets out: they
-                    // were lost, the last ones sent before the link went quiet. Kept, they would
-                    // fill the upload's window for good, and nothing would be sent to find out.
-                    link.in_flight.clear();
-                    link.in_flight_progress_us = now_us;
-                }
-                link.estimate.on_ack(now_us, ack.timing, left_flight_bytes);
-                link.probe.on_ack(
-                    now_us,
-                    ack.timing.largest_sequence,
-                    ack.timing.received_bytes,
-                );
-                link.last_ack_us = now_us;
-                let left_spare_bytes = link.in_flight.take_left_spare_bytes();
-                if let Some(window_us) = base_rtt_window_us {
-                    link.base_rtt
-                        .observe(now_us, link.estimate.smoothed_rtt_us(), window_us);
-                    if left_spare_bytes > 0 {
-                        let queue_us = link
-                            .base_rtt
-                            .queuing_delay_us(link.estimate.smoothed_rtt_us())
-                            .unwrap_or(0);
-                        let settings = SpareWindowSettings {
-                            queue_target_us: spare_queue_target_us(
-                                link,
-                                now_us,
-                                queue_target_us,
-                                live_idle,
-                            ),
-                            gain_bytes: spare_gain_bytes,
-                            min_bytes: MIN_SPARE_WINDOW_BYTES,
-                            max_bytes: spare_cap_bytes(link, now_us, spare_shares, live_idle),
-                        };
-                        link.spare_window.on_acknowledged(
-                            now_us,
-                            left_spare_bytes,
-                            queue_us,
-                            link.estimate.smoothed_rtt_us(),
-                            &settings,
-                        );
-                    }
-                }
-                // The ACK freed room on that link: the upload's chunks are clocked by them.
-                self.fill_spare_capacity(now_us, io);
-            }
+            Packet::Ack(ack) => self.on_ack(now_us, &ack, io),
             Packet::Close { .. } => self.on_close(link),
             Packet::Keepalive { .. } | Packet::Join(_) => {}
         }
+    }
+
+    /// An ACK: what left the links' flight, how they do, what arrived of the recording.
+    fn on_ack(&mut self, now_us: u64, ack: &Ack<'_>, io: &mut impl SenderIo) {
+        if let Some(transfer) = &mut self.recording
+            && self.links.iter().any(|link| link.id == ack.header.link_id)
+        {
+            let upload = transfer.upload_mut();
+            upload.on_acknowledged(ack.ranges.iter());
+            upload.on_link_acknowledged(ack.header.link_id, ack.timing.largest_sequence);
+        }
+        let base_rtt_window_us = self
+            .recording
+            .is_some()
+            .then_some(self.spare_base_rtt_window_us);
+        let live_idle = self.live_activity.idle(now_us, self.spare_idle_live_bps);
+        let (spare_shares, queue_target_us, spare_gain_bytes) = (
+            self.spare_shares,
+            self.spare_queue_target_us,
+            self.spare_gain_bytes,
+        );
+        let stale_in_flight_us = self.stale_in_flight_us;
+        let Some(link) = self.link_by_id(ack.header.link_id) else {
+            return;
+        };
+        if !link.joined || link.stalled {
+            accept(link, now_us, io);
+        }
+        let left_flight_bytes = link.in_flight.acknowledge(ack.timing.largest_sequence);
+        if left_flight_bytes > 0 || link.in_flight.is_empty() {
+            link.in_flight_progress_us = now_us;
+        } else if stale_in_flight_us
+            .is_some_and(|stale_us| now_us.saturating_sub(link.in_flight_progress_us) > stale_us)
+        {
+            // ACKs keep coming (for keepalives) and none takes these packets out: they
+            // were lost, the last ones sent before the link went quiet. Kept, they would
+            // fill the upload's window for good, and nothing would be sent to find out.
+            link.in_flight.clear();
+            link.in_flight_progress_us = now_us;
+        }
+        link.estimate.on_ack(now_us, ack.timing, left_flight_bytes);
+        link.probe.on_ack(
+            now_us,
+            ack.timing.largest_sequence,
+            ack.timing.received_bytes,
+        );
+        link.last_ack_us = now_us;
+        let left_spare_bytes = link.in_flight.take_left_spare_bytes();
+        if let Some(window_us) = base_rtt_window_us {
+            link.base_rtt
+                .observe(now_us, link.estimate.smoothed_rtt_us(), window_us);
+            if left_spare_bytes > 0 {
+                let queue_us = link
+                    .base_rtt
+                    .queuing_delay_us(link.estimate.smoothed_rtt_us())
+                    .unwrap_or(0);
+                let settings = SpareWindowSettings {
+                    queue_target_us: spare_queue_target_us(
+                        link,
+                        now_us,
+                        queue_target_us,
+                        live_idle,
+                    ),
+                    gain_bytes: spare_gain_bytes,
+                    min_bytes: MIN_SPARE_WINDOW_BYTES,
+                    max_bytes: spare_cap_bytes(link, now_us, spare_shares, live_idle),
+                };
+                link.spare_window.on_acknowledged(
+                    now_us,
+                    left_spare_bytes,
+                    queue_us,
+                    link.estimate.smoothed_rtt_us(),
+                    &settings,
+                );
+            }
+        }
+        // The ACK freed room on that link: the upload's chunks are clocked by them.
+        self.fill_spare_capacity(now_us, io);
     }
 
     /// The receiver closed `link` (or does not know it): it joins again.
@@ -476,8 +490,8 @@ impl Sender {
             link.joined = false;
             link.last_join_us = None;
             link.in_flight.clear();
-            if let Some(upload) = &mut self.recording {
-                upload.on_link_lost(link.id);
+            if let Some(transfer) = &mut self.recording {
+                transfer.upload_mut().on_link_lost(link.id);
             }
         }
     }
@@ -500,6 +514,7 @@ impl Sender {
             Incoming::Welcome(link_id) => {
                 if let Some(link) = self.link_by_id(link_id) {
                     accept(link, now_us, io);
+                    self.ask_about_recording(now_us);
                 }
                 None
             }
@@ -608,7 +623,7 @@ impl Sender {
             return;
         }
         let live_idle = self.live_activity.idle(now_us, self.spare_idle_live_bps);
-        let Some(upload) = &mut self.recording else {
+        let Some(transfer) = &mut self.recording else {
             return;
         };
         let (session_id, receiver) = (self.session_id, self.receiver);
@@ -660,7 +675,7 @@ impl Sender {
                 header,
                 sequence,
                 now_us,
-                upload,
+                transfer,
             ) {
                 ChunkSent::Sent(sent) => sent,
                 ChunkSent::NothingToSend => return,
@@ -672,7 +687,7 @@ impl Sender {
                         SenderEvent::SendFailed {
                             source: link.source,
                         },
-                        Some(upload),
+                        Some(transfer),
                     );
                     continue;
                 }
@@ -688,50 +703,137 @@ impl Sender {
         }
     }
 
-    /// Reads how long the recording is, finds lost chunks by their timeout, and tells the logs
-    /// when the recording ended and when the upload finished.
+    /// Reads how long the recording is, finds lost chunks by their timeout, asks the server where
+    /// it stands when that is due, and tells the logs when the recording ended and when all of it
+    /// is safe.
     fn follow_recording(&mut self, now_us: u64, io: &mut impl SenderIo) {
-        let Some(upload) = &mut self.recording else {
+        let Some(transfer) = &mut self.recording else {
             return;
         };
-        if let Some(bytes) = io.recording_bytes() {
-            upload.on_recording_bytes(now_us, bytes);
+        if let Some(recording) = io.recording() {
+            transfer.on_recording(now_us, recording);
         }
-        upload.expire(now_us);
-        if upload.ended() && !self.recording_ended_reported {
+        transfer.upload_mut().expire(now_us);
+        let upload = transfer.upload();
+        if !upload.ended() {
+            self.recording_ended_reported = false;
+        } else if !self.recording_ended_reported {
             self.recording_ended_reported = true;
             io.report(SenderEvent::RecordingEnded {
                 bytes: upload.recording_bytes(),
             });
         }
-        if !upload.ended() {
-            self.recording_ended_reported = false;
-            self.recording_finished_reported = false;
-        } else if !self.recording_finished_reported {
-            if upload.complete() {
-                self.recording_finished_reported = true;
-                io.report(SenderEvent::RecordingDelivered {
-                    bytes: upload.recording_bytes(),
-                    sent_chunks: upload.sent_chunks(),
-                    lost_chunks: upload.lost_chunks(),
-                });
-            } else if upload.abandoned(now_us) {
-                self.recording_finished_reported = true;
-                io.report(SenderEvent::RecordingAbandoned {
-                    delivered_bytes: upload.delivered_bytes(),
-                    recording_bytes: upload.recording_bytes(),
-                });
+        if !transfer.safe() {
+            self.recording_safe_reported = false;
+        } else if !self.recording_safe_reported {
+            self.recording_safe_reported = true;
+            io.report(SenderEvent::RecordingDelivered {
+                bytes: upload.recording_bytes(),
+                sent_chunks: upload.sent_chunks(),
+                lost_chunks: upload.lost_chunks(),
+            });
+        }
+        self.send_recording_question(now_us, io);
+    }
+
+    /// A link (re)opened: the server may have restarted, it is asked where the recording stands.
+    const fn ask_about_recording(&mut self, now_us: u64) {
+        if let Some(transfer) = &mut self.recording {
+            transfer.on_connected(now_us);
+        }
+    }
+
+    /// Asks the server where the recording stands, if that is due, on each usable link in turn.
+    fn send_recording_question(&mut self, now_us: u64, io: &mut impl SenderIo) {
+        let Some((transfer, (open, asked))) = self.recording.as_mut().and_then(|transfer| {
+            transfer
+                .question(now_us)
+                .map(|question| (transfer, question))
+        }) else {
+            return;
+        };
+        let usable = self.links.iter().filter(|link| link.usable()).count();
+        let Some(link) = asked
+            .checked_rem(usable)
+            .and_then(|turn| self.links.iter_mut().filter(|link| link.usable()).nth(turn))
+        else {
+            return;
+        };
+        let mut payload = [0u8; MAX_DATA_PAYLOAD_LEN];
+        let Some(payload) = BackgroundPayload::Open(open)
+            .encode(&mut payload)
+            .ok()
+            .and_then(|len| payload.get(..len))
+        else {
+            return;
+        };
+        let sequence = self.next_sequence;
+        let packet = Packet::Data(Data {
+            header: Header {
+                session_id: self.session_id,
+                link_id: link.id,
+            },
+            class: TrafficClass::Background,
+            sequence,
+            sent_at_us: wrapped_us(now_us),
+            payload,
+        });
+        // Asked, whether it left or not: a link that cannot send is not tried in a loop.
+        transfer.on_asked(now_us);
+        if !send_packet(io, &mut self.wire, link.handle, self.receiver, &packet) {
+            return;
+        }
+        self.next_sequence = sequence.wrapping_add(1);
+        if link.in_flight.is_empty() {
+            link.last_ack_us = link.last_ack_us.max(now_us);
+        }
+        let size_bytes = (DATA_HEADER_LEN + self.wire.overhead_bytes() + payload.len()) as u64;
+        link.last_sent_us = now_us;
+        link.sent_bytes += size_bytes;
+        link.in_flight
+            .push_spare(sequence, u16::try_from(size_bytes).unwrap_or(u16::MAX));
+    }
+
+    /// The server says what it has of the recording on disk.
+    fn on_recording_state(
+        &mut self,
+        now_us: u64,
+        state: &RecordingState<'_>,
+        io: &mut impl SenderIo,
+    ) {
+        let Some(transfer) = &mut self.recording else {
+            return;
+        };
+        match transfer.on_answer(now_us, state) {
+            AnswerOutcome::Nothing => {}
+            AnswerOutcome::Resumed => io.report(SenderEvent::RecordingResumed {
+                safe_bytes: transfer.safe_bytes(),
+            }),
+            AnswerOutcome::NotThisRecording => {
+                io.report(SenderEvent::RecordingReplaced);
+                io.renew_recording_id();
             }
         }
+        let refused = matches!(
+            transfer.status(),
+            Some(RecordingStatus::DiskFull | RecordingStatus::Refused)
+        );
+        if refused && !self.recording_refused_reported {
+            io.report(SenderEvent::RecordingRefused {
+                disk_full: transfer.status() == Some(RecordingStatus::DiskFull),
+            });
+        }
+        self.recording_refused_reported = refused;
+        self.fill_spare_capacity(now_us, io);
     }
 
     /// An upload with a backlog fills every link's spare room up to its window, and what a link
     /// delivers then is what it carries: a probe run would only stop it for the run and its
     /// settling (a third of every second), so runs wait for the backlog to clear.
-    fn upload_has_backlog(&self, now_us: u64) -> bool {
+    fn upload_has_backlog(&self) -> bool {
         self.recording
             .as_ref()
-            .is_some_and(|upload| upload.has_backlog(now_us))
+            .is_some_and(RecordingTransfer::has_backlog)
     }
 
     /// `LIVE_RATIO_PERCENT` 0 while the live stream runs: the upload waits for its end (probe
@@ -757,7 +859,7 @@ impl Sender {
         let below_maximum = probing.below_maximum();
         let wanted = probing.wanted(capacity_bps);
         let wanted_capacity_bps = probing.target.wanted_capacity_bps;
-        let uploading = self.upload_has_backlog(now_us);
+        let uploading = self.upload_has_backlog();
         let (upload_held, session_id, receiver) =
             (self.upload_held(now_us), self.session_id, self.receiver);
         for link in &mut self.links {
@@ -979,11 +1081,11 @@ fn send_chunk(
     header: Header,
     sequence: u32,
     now_us: u64,
-    upload: &mut RecordingUpload,
+    transfer: &mut RecordingTransfer,
 ) -> ChunkSent {
     let mut bytes = [0u8; MAX_RECORDING_CHUNK_LEN];
     let mut payload = [0u8; MAX_DATA_PAYLOAD_LEN];
-    let Some(chunk) = upload.next_chunk(now_us) else {
+    let Some(chunk) = transfer.next_chunk() else {
         return ChunkSent::NothingToSend;
     };
     let Some(bytes) = bytes.get_mut(..chunk.len) else {
@@ -993,8 +1095,7 @@ fn send_chunk(
         return ChunkSent::NothingToSend;
     }
     let Ok(len) = BackgroundPayload::Chunk(RecordingChunk {
-        // One recording per session until the box opens them by number (M1b step 9).
-        number: 0,
+        number: transfer.number(),
         offset: chunk.offset,
         bytes,
     })
@@ -1012,7 +1113,9 @@ fn send_chunk(
     if !send_packet(io, wire, link, receiver, &packet) {
         return ChunkSent::Failed;
     }
-    upload.on_sent(chunk, sequence, header.link_id, now_us);
+    transfer
+        .upload_mut()
+        .on_sent(chunk, sequence, header.link_id, now_us);
     ChunkSent::Sent((DATA_HEADER_LEN + wire.overhead_bytes() + body.len()) as u64)
 }
 
@@ -1033,10 +1136,10 @@ fn send_background(
     header: Header,
     sequence: u32,
     now_us: u64,
-    recording: Option<&mut RecordingUpload>,
+    recording: Option<&mut RecordingTransfer>,
 ) -> Option<BackgroundSent> {
     match recording
-        .map(|upload| send_chunk(io, wire, link, receiver, header, sequence, now_us, upload))
+        .map(|transfer| send_chunk(io, wire, link, receiver, header, sequence, now_us, transfer))
     {
         Some(ChunkSent::Sent(size_bytes)) => {
             return Some(BackgroundSent {
@@ -1105,10 +1208,10 @@ fn stall(
     now_us: u64,
     io: &mut impl SenderIo,
     event: SenderEvent,
-    recording: Option<&mut RecordingUpload>,
+    recording: Option<&mut RecordingTransfer>,
 ) {
-    if let Some(upload) = recording {
-        upload.on_link_lost(link.id);
+    if let Some(transfer) = recording {
+        transfer.upload_mut().on_link_lost(link.id);
     }
     link.probe.on_stall(link.capacity_bps(now_us));
     link.spare_window.reset();

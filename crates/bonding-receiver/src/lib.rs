@@ -5,5 +5,6 @@
 //! clock); [`server`] runs it on UDP sockets with one thread.
 
 pub mod freewheel;
+pub mod recording;
 pub mod server;
 pub mod srtla;

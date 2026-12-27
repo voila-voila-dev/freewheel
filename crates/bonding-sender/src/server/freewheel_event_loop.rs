@@ -1,8 +1,6 @@
 //! The freewheel sender's only thread: housekeeping, wait for a socket, hand its datagram
 //! over, repeat.
 
-use std::fs::File;
-use std::io::Read;
 use std::net::SocketAddr;
 use std::os::unix::net::UnixDatagram;
 use std::path::Path;
@@ -15,11 +13,10 @@ use net_sys::{ReadinessSlot, wait_until_readable};
 
 use crate::freewheel::{HOUSEKEEPING_PERIOD_US, LinkHandle, Sender};
 
+use super::random_bytes::random_bytes;
 use super::serve_error::ServeError;
 use super::source_list::read_source_list;
 use super::udp_io::UdpIo;
-
-const RANDOMNESS_PATH: &str = "/dev/urandom";
 
 /// Longest wait without a datagram, so housekeeping (keepalives, stall checks) runs on time.
 pub const FREEWHEEL_WAKE_INTERVAL: Duration = Duration::from_micros(HOUSEKEEPING_PERIOD_US);
@@ -63,9 +60,7 @@ impl<'a> CapacityOutput<'a> {
 /// # Errors
 /// No randomness available.
 pub fn random_session_id() -> std::io::Result<SessionId> {
-    let mut bytes = [0u8; 8];
-    File::open(RANDOMNESS_PATH)?.read_exact(&mut bytes)?;
-    Ok(SessionId::from_be_bytes(bytes))
+    random_bytes().map(SessionId::from_be_bytes)
 }
 
 /// Serves the freewheel transport until `stop` is set. Same shape as the SRTLA loop

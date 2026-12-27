@@ -3,7 +3,7 @@
 
 use std::path::PathBuf;
 
-use bonding_protocol::freewheel::SequenceRange;
+use bonding_protocol::freewheel::{ByteRange, SequenceRange};
 use bonding_sender::freewheel::{ChunkToSend, RecordingSettings, RecordingUpload};
 
 const CHUNK: u64 = 1_000;
@@ -51,7 +51,7 @@ impl Script {
     fn send(&mut self, link: u8, count: usize) -> Vec<(u32, ChunkToSend)> {
         let mut sent = Vec::new();
         while sent.len() < count {
-            let Some(chunk) = self.upload.next_chunk(self.now_us) else {
+            let Some(chunk) = self.upload.next_chunk() else {
                 break;
             };
             let sequence = self.next_sequence;
@@ -110,7 +110,7 @@ fn whole_chunks_while_it_grows_then_the_tail_once_it_ended() {
     );
     let (first, last) = (sent[0].0, tail[0].0);
     script.ack(0, last, &[(first, last)]);
-    assert!(script.upload.complete());
+    assert!(script.upload.all_acknowledged());
     assert_eq!(script.upload.delivered_bytes(), 2_500);
 }
 
@@ -237,7 +237,7 @@ fn no_more_in_flight_than_allowed() {
     let mut script = Script::new(&settings());
     script.grows_to(1_000 * CHUNK, 0);
     assert_eq!(script.send(0, 1_000).len(), 50);
-    assert_eq!(script.upload.next_chunk(script.now_us), None);
+    assert_eq!(script.upload.next_chunk(), None);
 }
 
 #[test]
@@ -248,9 +248,10 @@ fn a_tail_outgrown_after_its_delivery_goes_again_whole() {
     let sent = script.send(0, 5);
     assert_eq!(offsets(&sent), [0, 1_000]);
     script.ack(0, sent[1].0, &[(sent[0].0, sent[1].0)]);
-    assert!(script.upload.complete());
+    assert!(script.upload.all_acknowledged());
+    assert!(script.send(0, 1).is_empty(), "nothing left, until it grows");
     script.grows_to(2_200, 100 * MS);
-    assert!(!script.upload.complete());
+    assert!(!script.upload.all_acknowledged());
     assert_eq!(
         script.send(0, 1).first().map(|(_, chunk)| *chunk),
         Some(ChunkToSend {
@@ -261,16 +262,44 @@ fn a_tail_outgrown_after_its_delivery_goes_again_whole() {
 }
 
 #[test]
-fn gives_up_after_the_drain_time() {
-    let drain = RecordingSettings {
-        drain_us: 10_000 * MS,
-        ..settings()
+fn starts_again_from_what_the_server_has_on_disk() {
+    let mut script = Script::new(&settings());
+    script.grows_to(10 * CHUNK, 0);
+    let sent = script.send(0, 10);
+    script.ack(0, sent[9].0, &[(sent[0].0, sent[9].0)]);
+    // Two chunks and a half from the start, then bytes 4 500 to 7 000: chunks 5 and 6 whole.
+    let held = ByteRange {
+        start: 4_500,
+        end: 7_000,
     };
-    let mut script = Script::new(&drain);
-    script.grows_to(3 * CHUNK, 0);
-    script.grows_to(3 * CHUNK, 2_000 * MS);
-    script.now_us += 10_000 * MS;
-    assert!(script.upload.abandoned(script.now_us));
+    script.upload.resume_from(2_500, [held].into_iter());
+    assert_eq!(script.upload.contiguous_bytes(), 2_500);
+    assert_eq!(script.upload.delivered_bytes(), 4_500);
+    let again = script.send(0, 10);
+    assert_eq!(
+        offsets(&again),
+        [2, 3, 4, 7, 8, 9].map(|chunk| chunk * CHUNK)
+    );
+    // An ACK of what was sent before says nothing of what was sent since.
+    script.upload.on_acknowledged(
+        [SequenceRange {
+            first: sent[0].0,
+            last: sent[9].0,
+        }]
+        .into_iter(),
+    );
+    assert_eq!(script.upload.delivered_bytes(), 4_500);
+    script.ack(0, again[5].0, &[(again[0].0, again[5].0)]);
+    assert_eq!(script.upload.delivered_bytes(), 10 * CHUNK);
+}
+
+#[test]
+fn a_partial_last_chunk_the_server_has_is_not_sent_again() {
+    let mut script = Script::new(&settings());
+    script.grows_to(2_500, 0);
+    script.grows_to(2_500, 2_000 * MS);
+    script.upload.resume_from(2_500, core::iter::empty());
+    assert!(script.upload.all_acknowledged());
     assert!(script.send(0, 1).is_empty());
 }
 

@@ -1,8 +1,8 @@
 //! `freewheel-receiver LISTEN_PORT SRT_HOST SRT_PORT`: our own transport (M1b), with the
 //! same command line as `bonding-receiver`.
 //!
-//! With `FREEWHEEL_RECORDING_DIR=<directory>`, it writes the recording each session uploads
-//! (the background class) there; its other numbers are `FREEWHEEL_RECORDING_*` variables
+//! With `FREEWHEEL_RECORDING_DIR=<directory>`, it keeps the recordings the boxes upload
+//! (the background class) there, and tells each box what of them is on disk; its other numbers are `FREEWHEEL_RECORDING_*` variables
 //! (`bonding_receiver::freewheel::RecordingSettings`). Without it, background data is counted,
 //! acknowledged and dropped.
 //!

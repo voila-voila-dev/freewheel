@@ -4,6 +4,7 @@ use std::fs::File;
 use std::io::Read;
 use std::net::{Ipv4Addr, SocketAddrV4, UdpSocket};
 
+use crate::recording::{RecordingKey, StoredRecording};
 use crate::srtla::{GroupHandle, IoFailure, MAX_GROUPS, ReceiverEvent, ReceiverIo};
 
 use super::log_line::log_line;
@@ -98,14 +99,31 @@ impl ReceiverIo for UdpIo {
 
     fn write_recording(
         &mut self,
-        session_id: u64,
+        key: RecordingKey,
         offset: u64,
         bytes: &[u8],
     ) -> Result<(), IoFailure> {
         self.recording
             .as_ref()
             .ok_or(IoFailure)?
-            .write(session_id, offset, bytes)
+            .write(key, offset, bytes)
+    }
+
+    fn open_recording(
+        &mut self,
+        key: RecordingKey,
+        ended_bytes: Option<u64>,
+    ) -> Result<(), IoFailure> {
+        self.recording
+            .as_ref()
+            .ok_or(IoFailure)?
+            .open(key, ended_bytes)
+    }
+
+    fn next_stored_recording(&mut self) -> Option<StoredRecording> {
+        self.recording
+            .as_ref()
+            .and_then(RecordingWriter::next_answer)
     }
 
     fn report(&mut self, event: ReceiverEvent) {

@@ -7,9 +7,10 @@ use bonding_protocol::freewheel::MAX_ACK_RANGES;
 
 use super::setting_error::SettingError;
 
-/// The directory the copies are written to, one file per session: switches the recording on.
+/// The directory the copies are written to, one per recording, under the box's public key:
+/// switches the recordings on.
 /// Unset or empty: background data is counted, acknowledged and dropped, exactly as without the
-/// background class.
+/// background class, and a box that asks is refused.
 pub const DIRECTORY_VARIABLE: &str = "FREEWHEEL_RECORDING_DIR";
 /// [`RecordingSettings::writer_queue_chunks`].
 pub const WRITER_QUEUE_CHUNKS_VARIABLE: &str = "FREEWHEEL_RECORDING_QUEUE_CHUNKS";
@@ -33,7 +34,7 @@ const _: () = assert!(MAX_ACKNOWLEDGED_RANGES <= MAX_ACK_RANGES);
 /// `*_VARIABLE` constants), and has a default (the `DEFAULT_*` constants).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RecordingSettings {
-    /// Where each session's copy is written ([`DIRECTORY_VARIABLE`]).
+    /// Where each recording's copy is written ([`DIRECTORY_VARIABLE`]).
     pub directory: PathBuf,
     /// Chunks waiting for the disk at most; a chunk beyond is dropped unacknowledged, and the
     /// sender sends it again ([`WRITER_QUEUE_CHUNKS_VARIABLE`], default

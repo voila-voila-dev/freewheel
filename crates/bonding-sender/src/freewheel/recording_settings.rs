@@ -28,8 +28,6 @@ pub const IDLE_LIVE_BPS_VARIABLE: &str = "FREEWHEEL_RECORDING_IDLE_LIVE_BPS";
 pub const LOSS_TIMEOUT_MS_VARIABLE: &str = "FREEWHEEL_RECORDING_LOSS_TIMEOUT_MS";
 /// [`RecordingSettings::end_idle_us`], in milliseconds.
 pub const END_IDLE_MS_VARIABLE: &str = "FREEWHEEL_RECORDING_END_IDLE_MS";
-/// [`RecordingSettings::drain_us`], in seconds.
-pub const DRAIN_S_VARIABLE: &str = "FREEWHEEL_RECORDING_DRAIN_S";
 /// [`RecordingSettings::window_bytes`].
 pub const WINDOW_BYTES_VARIABLE: &str = "FREEWHEEL_RECORDING_WINDOW_BYTES";
 /// [`RecordingSettings::in_flight_chunks`].
@@ -68,8 +66,6 @@ pub const DEFAULT_LOSS_TIMEOUT_US: u64 = 1_500_000;
 /// Default [`RecordingSettings::end_idle_us`]: a camera's file grows several times a second
 /// while it records.
 pub const DEFAULT_END_IDLE_US: u64 = 2_000_000;
-/// Default [`RecordingSettings::drain_us`]: an hour, for a box left on after the stream.
-pub const DEFAULT_DRAIN_US: u64 = 3_600_000_000;
 /// Default [`RecordingSettings::window_bytes`]: 256 MiB, 7 minutes at 5 Mbit/s of backlog
 /// (an outage, or a recording faster than the spare capacity).
 pub const DEFAULT_WINDOW_BYTES: u64 = 256 * 1024 * 1024;
@@ -126,9 +122,6 @@ pub struct RecordingSettings {
     /// partial chunk then goes ([`END_IDLE_MS_VARIABLE`] in milliseconds, default
     /// [`DEFAULT_END_IDLE_US`]).
     pub end_idle_us: u64,
-    /// After the recording has ended, the upload keeps trying this long, in microseconds
-    /// ([`DRAIN_S_VARIABLE`] in seconds, default [`DEFAULT_DRAIN_US`]).
-    pub drain_us: u64,
     /// The upload sends nothing further than this beyond the first byte not delivered yet, in
     /// bytes: bounds what it tracks ([`WINDOW_BYTES_VARIABLE`], default
     /// [`DEFAULT_WINDOW_BYTES`]).
@@ -153,7 +146,6 @@ impl RecordingSettings {
             idle_live_bps: DEFAULT_IDLE_LIVE_BPS,
             loss_timeout_us: DEFAULT_LOSS_TIMEOUT_US,
             end_idle_us: DEFAULT_END_IDLE_US,
-            drain_us: DEFAULT_DRAIN_US,
             window_bytes: DEFAULT_WINDOW_BYTES,
             in_flight_chunks: DEFAULT_IN_FLIGHT_CHUNKS,
         }
@@ -249,7 +241,6 @@ impl RecordingSettings {
                 .unwrap_or(defaults.idle_live_bps),
             loss_timeout_us: milliseconds(LOSS_TIMEOUT_MS_VARIABLE, defaults.loss_timeout_us)?,
             end_idle_us: milliseconds(END_IDLE_MS_VARIABLE, defaults.end_idle_us)?,
-            drain_us: seconds(DRAIN_S_VARIABLE, 0, defaults.drain_us)?,
             window_bytes: number(
                 WINDOW_BYTES_VARIABLE,
                 MAX_RECORDING_CHUNK_LEN as u64,

@@ -6,7 +6,7 @@ mod freewheel_network;
 use std::path::PathBuf;
 
 use bitrate_control::ControllerSettings;
-use bonding_sender::freewheel::{ProbeTarget, RecordingSettings, RecordingUpload};
+use bonding_sender::freewheel::{ProbeTarget, RecordingSettings, RecordingTransfer};
 use freewheel_network::{LinkSpec, Network};
 
 const MS: u64 = 1_000;
@@ -66,8 +66,8 @@ fn probe_runs_carry_the_recording_instead_of_padding() {
         network
             .sender
             .recording()
-            .is_some_and(RecordingUpload::complete),
-        "the sender knows it is delivered"
+            .is_some_and(RecordingTransfer::safe),
+        "the sender knows it is safe"
     );
 }
 
@@ -91,7 +91,7 @@ fn an_outage_of_every_link_pauses_the_upload_and_it_resumes() {
     let lost = network
         .sender
         .recording()
-        .map_or(0, RecordingUpload::lost_chunks);
+        .map_or(0, |transfer| transfer.upload().lost_chunks());
     assert!(lost > 0, "chunks were in flight when the links went down");
 }
 
@@ -156,7 +156,7 @@ fn spare_room_carries_the_recording_while_the_encoder_is_at_its_ceiling() {
     let delivered = with
         .sender
         .recording()
-        .map_or(0, RecordingUpload::delivered_bytes);
+        .map_or(0, |transfer| transfer.upload().delivered_bytes());
     assert_eq!(
         with.recording_copy(),
         with.recording(),
@@ -189,7 +189,7 @@ fn on_links_the_live_stream_nearly_fills_the_upload_takes_only_what_is_left() {
     let delivered = with
         .sender
         .recording()
-        .map_or(0, RecordingUpload::delivered_bytes);
+        .map_or(0, |transfer| transfer.upload().delivered_bytes());
     assert!(delivered > 0, "the spare megabit carried some of it");
 }
 
@@ -247,12 +247,12 @@ fn a_backlog_fills_the_links_without_probe_runs_in_its_way() {
     let before = network
         .sender
         .recording()
-        .map_or(0, RecordingUpload::delivered_bytes);
+        .map_or(0, |transfer| transfer.upload().delivered_bytes());
     network.run(10 * S, 50_000);
     let after = network
         .sender
         .recording()
-        .map_or(0, RecordingUpload::delivered_bytes);
+        .map_or(0, |transfer| transfer.upload().delivered_bytes());
     let upload_bps = (after - before) * 8 / 10;
     let capacity_bps: u64 = RATES_BPS.iter().sum();
     assert!(

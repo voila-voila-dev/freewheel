@@ -35,6 +35,12 @@ impl ChunksInFlight {
         }
     }
 
+    /// Forgets every copy.
+    pub(crate) const fn clear(&mut self) {
+        self.oldest = 0;
+        self.count = 0;
+    }
+
     /// No room for another copy.
     pub(crate) const fn is_full(&self) -> bool {
         self.count == self.entries.len()

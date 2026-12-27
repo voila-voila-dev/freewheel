@@ -43,10 +43,11 @@ start_recording() {
 	mark "recording $sender started at $RECORDING_BPS bit/s for ${seconds}s, drained up to ${drain_s}s"
 }
 
-# recording_copy: the server's copy (the largest, if a sender restarted into a new session).
+# recording_copy: the server's copy, <box key or "plaintext">/<recording id>.partial, renamed
+# .recording once whole (the largest, should there be several).
 recording_copy() {
 	# shellcheck disable=SC2012 # names are hex digits
-	ls -S "$RECORDING_COPY_DIR"/*.recording 2> /dev/null | head -1
+	ls -S "$RECORDING_COPY_DIR"/*/*.partial "$RECORDING_COPY_DIR"/*/*.recording 2> /dev/null | head -1
 }
 
 # watch_recording_copy <s> <drain seconds>: marks when the copy is whole, or that it was not
@@ -76,5 +77,6 @@ finish_recording() {
 		"$RECORDING_CHECK" "$(recording_path 1)" "$(recording_copy)" > "$OUT/$SCENARIO.recording" || true
 		mark "recording 1 compared: $(cat "$OUT/$SCENARIO.recording")"
 	fi
-	rm -rf "$RECORDING_PATH_PREFIX".*.bin "$RECORDING_COPY_DIR"
+	# The recording's id goes with it: another file may get the same inode.
+	rm -rf "$RECORDING_PATH_PREFIX".*.bin "$(dirname "$RECORDING_PATH_PREFIX")/.upload" "$RECORDING_COPY_DIR"
 }

@@ -445,8 +445,7 @@ the binaries only:
   nothing during the live, everything after), `QUEUE_TARGET_MS` (10),
   `BASE_RTT_WINDOW_S` (10), `WINDOW_GAIN_CHUNKS` (4), `IDLE_LIVE_BPS` (100000),
   `LOSS_TIMEOUT_MS` (1500),
-  `END_IDLE_MS` (the recording has ended when it has not grown for that long; 2000), `DRAIN_S`
-  (how long the upload keeps trying after that; 3600), `WINDOW_BYTES` (256 MiB beyond the first
+  `END_IDLE_MS` (the recording has ended when it has not grown for that long; 2000), `WINDOW_BYTES` (256 MiB beyond the first
   byte not delivered), `IN_FLIGHT_CHUNKS` (8192).
 - `bonding_receiver::freewheel::RecordingSettings`: `FREEWHEEL_RECORDING_DIR` (where copies go;
   unset, background data is acknowledged and dropped), `FREEWHEEL_RECORDING_QUEUE_CHUNKS`
@@ -454,10 +453,48 @@ the binaries only:
 - The lab: `RECORDING`, `RECORDING_BPS`, `RECORDING_DRAIN_S` (`labs/srtla-capture/README.md`,
   "Recording upload").
 
-**Receiver.** With a recording (`Receiver::enable_recording`), each recording chunk goes to
+**The server's disk is the only truth (M1b step 9).** Each time the box and the server meet (first
+start, restart of either, end of an outage), the box opens its recording (`0x02`), the server
+answers what it has of it on disk (`0x03`), and the box sends the rest. There is no other way to
+resume, so there is no special case.
+
+- **Asked** at each accept or welcome, every 5 s while it goes up, every 500 ms once everything is
+  acknowledged and until the server says complete, every 30 s while it takes nothing (disk full,
+  uploads off). A question without an answer is repeated every 500 ms, on each usable link in turn.
+  No chunk leaves before the first answer.
+- **An ACK means received, only a State means safe.** ACKs drive the sending; a recording is
+  delivered when a State says complete, at the length the box has.
+- **Starting again from a State**: when its run id is not the one known (the server restarted), or
+  when bytes the server acknowledged are still not on its disk after 10 s (a failed write).
+- A State that holds more than the box has: not the same recording. It gets a new id and goes
+  whole; the first copy stays.
+- `RecordingTransfer` (`bonding_sender::freewheel`) decides all of it, without I/O. Tests:
+  `tests/recording_restarts.rs`: either side or both restarted, the server's power cut, questions
+  or answers lost, failed writes, a full disk, and random mixes of them.
+
+**On the box** (`RecordingFile`), a thread of its own follows the file: every 500 ms it calls
+`fdatasync` if the file grew, then says its new length. Only those bytes go up: after a power cut the
+box never has less than the server. The recording's id is random, kept in `.upload/<file name>.id`
+beside it with the file's inode and creation time; another file, or the same one emptied and
+written again while the sender runs, gets a new id. **A recording must only grow at its end, and each one
+must be a new file**: one emptied and written again past its former length while the sender is
+stopped cannot be told from the first.
+
+**On the server** (`bonding_receiver::recording`), `RecordingStore` keeps one copy per recording,
+`<FREEWHEEL_RECORDING_DIR>/<box public key>/<recording id>.partial` (`plaintext/` in clear), renamed
+`.recording` once whole, and beside it a `.map` of what of it is safe. Every second while something was
+written: `fdatasync` the copy, **then** replace the map (temporary file, `fsync`, rename, `fsync` of
+the directory). A crash in between leaves a map that says less than the disk holds, never more. A
+failed sync discards what it was to save: the box sends it again. A damaged map (checksum), or one
+that says more than the copy holds, counts as absent. A State only says what is in the map. Tests:
+`tests/recording_store.rs`, on a disk in memory that loses what was not synced, the power cut after
+every possible number of operations.
+
+**Receiver.** With recordings (`Receiver::enable_recording`), each chunk of an open recording goes to
 `ReceiverIo::write_recording`; the server's (`RecordingWriter`) copies it into a bounded queue,
-allocated once, and a thread of its own writes it at its offset in
-`<FREEWHEEL_RECORDING_DIR>/<session id>.recording` (never truncated). A full queue refuses the
+allocated once, and a thread of its own keeps the copies (`RecordingStore` on files). Questions go
+through the same queue, their answers come back at the next housekeeping. A chunk of a recording not
+open in the session (just after a server restart) is dropped, not acknowledged. A full queue refuses the
 chunk at once: the live path never waits for the disk. A chunk taken is acknowledged by its
 sequence: every ACK of the session, on any link, carries the latest runs of chunk sequences
 taken (16 by default), so a lost ACK or a link dying right after costs no resend; a chunk
@@ -466,7 +503,7 @@ dropped. Tests: `tests/freewheel_recording.rs` (out of order and repeated chunks
 recording, ACK ranges, a full disk, no recording), `tests/freewheel_recording_zero_allocations.rs`.
 
 **Sender.** `RecordingUpload` (`bonding_sender::freewheel`) cuts the recording, a file that may
-still be growing (`SenderIo::recording_bytes`, `read_recording`; `freewheel-sender` reads the
+still be growing (`SenderIo::recording`, `read_recording`; `freewheel-sender` reads the
 file with `pread`), into chunks of `CHUNK_BYTES`: chunk `i` is bytes `i × size` to
 `(i + 1) × size`. It always sends the first chunk neither delivered nor in flight, so a lost
 chunk goes before new ones, within `WINDOW_BYTES` of the first chunk not delivered (two bits per
@@ -474,11 +511,10 @@ chunk over the window: delivered, in flight). Each copy sent is remembered with 
 link in a ring, in sending order, so an ACK's ranges find their copies by binary search. A copy
 is delivered when an ACK's ranges hold its sequence; lost when an ACK of its link acknowledges a
 later sequence without it, when its link stalls, closes or leaves, or after `LOSS_TIMEOUT_MS`.
-A late delivery after a loss counts once. Everything lives in memory for the session: an
-outage of every link only pauses it. While the file grows only whole chunks go; once it has not
-grown for `END_IDLE_MS`, its tail goes too (sent again whole if the file grows after all), and
-the upload gives up `DRAIN_S` later. The logs say when it ended, and when it is delivered (with
-the chunks sent and lost) or abandoned.
+A late delivery after a loss counts once. An outage of every link only pauses it. While the file grows only whole chunks go; once it has not
+grown for `END_IDLE_MS`, its tail goes too (sent again whole if the file grows after all). It never
+gives up. The logs say when it ended, from where it resumes, and when all of it is safe (with the
+chunks sent and lost).
 
 **Scheduling.** Live first, always. Each link has a spare window, LEDBAT-like: slow start,
 then up to `WINDOW_GAIN_CHUNKS` chunks per RTT while the link's queue (smoothed RTT minus its
