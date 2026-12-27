@@ -39,7 +39,7 @@ fn a_recording_alone_takes_every_default() {
             "/tmp/recording.bin"
         ))))
     );
-    assert_eq!(DEFAULT_CHUNK_BYTES, 1_471, "a full datagram");
+    assert_eq!(DEFAULT_CHUNK_BYTES, 1_469, "a full datagram");
 }
 
 #[test]

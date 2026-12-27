@@ -6,8 +6,8 @@ use std::net::{Ipv4Addr, SocketAddrV4};
 use std::path::PathBuf;
 
 use bonding_protocol::freewheel::{
-    BackgroundPayload, Data, Header, MAX_DATA_PAYLOAD_LEN, MAX_DATAGRAM_LEN, Packet,
-    RecordingChunk, SequenceRange, TrafficClass,
+    BackgroundPayload, Data, Header, MAX_DATA_PAYLOAD_LEN, MAX_DATAGRAM_LEN,
+    MAX_RECORDING_CHUNK_LEN, Packet, RecordingChunk, SequenceRange, TrafficClass,
 };
 use bonding_receiver::freewheel::{
     ACK_EVERY_PACKETS, GroupHandle, IoFailure, Receiver, ReceiverIo, RecordingSettings,
@@ -98,9 +98,13 @@ fn packet(sequence: u32, class: TrafficClass, payload: &[u8]) -> Vec<u8> {
 
 fn chunk(sequence: u32, offset: u64, bytes: &[u8]) -> Vec<u8> {
     let mut payload = [0u8; MAX_DATA_PAYLOAD_LEN];
-    let len = BackgroundPayload::Chunk(RecordingChunk { offset, bytes })
-        .encode(&mut payload)
-        .unwrap_or(0);
+    let len = BackgroundPayload::Chunk(RecordingChunk {
+        number: 0,
+        offset,
+        bytes,
+    })
+    .encode(&mut payload)
+    .unwrap_or(0);
     packet(sequence, TrafficClass::Background, &payload[..len])
 }
 
@@ -275,10 +279,17 @@ fn the_writer_puts_each_chunk_at_its_offset_on_disk() {
         unreachable!("a temporary directory can be created")
     };
     let recording = recording();
-    let pieces: Vec<(usize, &[u8])> = recording.chunks(1_471).enumerate().collect();
+    let pieces: Vec<(usize, &[u8])> = recording
+        .chunks(MAX_RECORDING_CHUNK_LEN)
+        .enumerate()
+        .collect();
     for (index, bytes) in pieces.iter().rev().chain(pieces.iter()) {
         assert_eq!(
-            writer.write(HEADER.session_id, (*index * 1_471) as u64, bytes),
+            writer.write(
+                HEADER.session_id,
+                (*index * MAX_RECORDING_CHUNK_LEN) as u64,
+                bytes
+            ),
             Ok(())
         );
     }

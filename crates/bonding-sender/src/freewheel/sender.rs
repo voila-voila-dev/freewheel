@@ -993,6 +993,8 @@ fn send_chunk(
         return ChunkSent::NothingToSend;
     }
     let Ok(len) = BackgroundPayload::Chunk(RecordingChunk {
+        // One recording per session until the box opens them by number (M1b step 9).
+        number: 0,
         offset: chunk.offset,
         bytes,
     })

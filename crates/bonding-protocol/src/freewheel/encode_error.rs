@@ -15,6 +15,8 @@ pub enum EncodeError {
     },
     /// A recording chunk without bytes, which no receiver would read.
     EmptyChunk,
+    /// A recording state's ranges are empty, out of order, or touch each other.
+    BadRanges,
     /// What should be sealed is not an encoded v0 packet.
     NotPlain,
 }

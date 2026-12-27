@@ -71,19 +71,29 @@ mutations in release. Benchmark `freewheel_decode` keeps the decode allocation-f
 
 ### Background payload
 
-Live and reliable payloads are opaque. A background payload (M1b step 6) starts with a kind byte
-of its own (`bonding_protocol::freewheel::BackgroundPayload`):
+Live and reliable payloads are opaque. A background payload starts with a kind byte of its own
+(`bonding_protocol::freewheel::BackgroundPayload`; padding and chunks since M1b step 6, the
+recording's number, opens and states since step 9):
 
-| Kind | Name | Length | After the kind byte |
-|---|---|---|---|
-| `0x00` | Padding | 1 – 1 480 | zeros only: capacity probing's filler, nothing to keep |
-| `0x01` | Recording chunk | 10 – 1 480 | offset of the first byte in the recording (64 bits), then 1 – 1 471 bytes of it |
+| Kind | Name | Direction | Length | After the kind byte |
+|---|---|---|---|---|
+| `0x00` | Padding | box → server | 1 – 1 480 | zeros only: capacity probing's filler, nothing to keep |
+| `0x01` | Recording chunk | box → server | 12 – 1 480 | recording number (16 bits), offset of the first byte in the recording (64), then 1 – 1 469 bytes of it |
+| `0x02` | Recording open | box → server | 19 or 27 | number (16), recording id (128), then, once the recording has ended, its whole length (64) |
+| `0x03` | Recording state | server → box | 36 – 1 444 | number (16), id (128), server run id (64), status (8), bytes on disk from the start (64), then 0 – 88 ranges on disk beyond (start and end offsets, 64 bits each, end not included) |
 
-The offset makes a resend idempotent: the server writes the bytes where they belong, whichever
-copy arrives. Step 5's padding (1 480 zero bytes) is already padding. Decoding is as strict as
-the packet's: an unknown kind, padding that is not all zero, a chunk without bytes or shorter
-than its header are refused, and the encoder refuses to write them. Same proofs
-(`tests/background_payload.rs`, `tests/background_fuzz.rs`): exact layouts, round trips,
+- **Number and id.** The id names a recording for good; the number is its short name in one session,
+  given by the open and never reused there, so a late chunk cannot land in another recording.
+- **Status**: `0` partial, `1` complete, `2` disk full, `3` refused (the server keeps no recording).
+- **Ranges** are in order, none empty, none touching another or the contiguous bytes. A state fits
+  a sealed packet (1 456 bytes); ranges that do not fit are left out, and sent again.
+- The offset makes a resend idempotent: the server writes the bytes where they belong, whichever
+  copy arrives.
+
+Step 5's padding (1 480 zero bytes) is already padding. Decoding is as strict as the packet's: an
+unknown kind or status, padding that is not all zero, a chunk without bytes, a length that fits no
+layout, ranges that break the rules above are refused, and the encoder refuses to write them. Same
+proofs (`tests/background_payload.rs`, `tests/background_fuzz.rs`): exact layouts, round trips,
 every input up to 2 bytes, every kind at every boundary length, 2 million mutations in release;
 benchmark `recording_chunk_decode` keeps it allocation-free.
 
@@ -429,7 +439,7 @@ class leaves, resumed across link outages (plan and Emilien's decisions:
 the binaries only:
 
 - `bonding_sender::freewheel::RecordingSettings`: `FREEWHEEL_RECORDING` (the recording's path;
-  unset, no upload), then `FREEWHEEL_RECORDING_` + `CHUNK_BYTES` (1471, a full datagram),
+  unset, no upload), then `FREEWHEEL_RECORDING_` + `CHUNK_BYTES` (1469, a full datagram),
   `SHARE_PERCENT` (of the room the live traffic leaves; 100), `LIVE_RATIO_PERCENT` (of the
   live bytes in flight on the link, while the live stream runs; 75 since step 7, 100 before; 0:
   nothing during the live, everything after), `QUEUE_TARGET_MS` (10),

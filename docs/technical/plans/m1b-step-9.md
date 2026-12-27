@@ -142,7 +142,7 @@ The bench's `+recording` pass stays at 100 % on every scenario.
 Each step ends with tests, clippy (`-D warnings`), `cargo fmt`, docs, a commit. One lab run
 locally before pushing; CI has the last word.
 
-1. **Wire**: the three payloads in `bonding-protocol`, with the usual proofs (exact layouts, round
+1. ✅ **Wire**: the three payloads in `bonding-protocol`, with the usual proofs (exact layouts, round
    trips, fuzzing, no allocation).
 2. **Server**: the copy, its map, the writer thread, State. Tests on a fake disk that loses what was
    not synced: a crash between any two operations never leaves a map that says too much.

@@ -50,6 +50,7 @@ fn sample_packets() -> Vec<Vec<u8>> {
     let mut payloads: Vec<BackgroundPayload<'_>> = (0..CHUNKS)
         .map(|index| {
             BackgroundPayload::Chunk(RecordingChunk {
+                number: 1,
                 offset: u64::from(index) * MAX_RECORDING_CHUNK_LEN as u64,
                 bytes: &recording,
             })

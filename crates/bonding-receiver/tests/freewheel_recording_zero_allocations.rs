@@ -56,6 +56,7 @@ fn chunk_packet(index: u32, out: &mut [u8; MAX_DATAGRAM_LEN]) -> usize {
     let bytes = [0x3C; MAX_RECORDING_CHUNK_LEN];
     let mut payload = [0u8; MAX_DATA_PAYLOAD_LEN];
     let len = BackgroundPayload::Chunk(RecordingChunk {
+        number: 0,
         offset: u64::from(index) * MAX_RECORDING_CHUNK_LEN as u64,
         bytes: &bytes,
     })
