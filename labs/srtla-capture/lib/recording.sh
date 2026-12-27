@@ -46,8 +46,9 @@ start_recording() {
 # recording_copy: the server's copy, <box key or "plaintext">/<recording id>.partial, renamed
 # .recording once whole (the largest, should there be several).
 recording_copy() {
+	# ls fails when either name has no file yet, which is not an error here.
 	# shellcheck disable=SC2012 # names are hex digits
-	ls -S "$RECORDING_COPY_DIR"/*/*.partial "$RECORDING_COPY_DIR"/*/*.recording 2> /dev/null | head -1
+	{ ls -S "$RECORDING_COPY_DIR"/*/*.partial "$RECORDING_COPY_DIR"/*/*.recording 2> /dev/null || true; } | head -1
 }
 
 # watch_recording_copy <s> <drain seconds>: marks when the copy is whole, or that it was not
