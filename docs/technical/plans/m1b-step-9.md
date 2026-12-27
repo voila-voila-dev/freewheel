@@ -3,7 +3,7 @@
 Handoff for the agent taking step 9 of `roadmap.md` (M1b, "Recording resume across restarts").
 Written 2026-12-27 at the end of step 8. Read this whole page, then `protocol/freewheel.md`
 ("Background payload", "Handshake", "Recording upload") and the 2026-11-2x entries of
-`decisions.md` before touching code. **To be validated by Emilien before any code.**
+`decisions.md` before touching code. Validated by Emilien on 2026-12-27.
 
 ## Goal
 
@@ -169,9 +169,8 @@ pull the plug on the box.
 - The web pages (M2, M5), starting at boot (M6), joining the Wi-Fi (M5).
 - The recording calculator and rekeying (already "later" in `roadmap.md`).
 
-## Open question for Emilien
+## Which links carry the recordings (Emilien, 2026-12-27)
 
-**Mobile data.** At 6 Mbit/s (the lab's rate), 8 h of recording is about 22 GB: about 5 h at
-10 Mbit/s, and it may empty a local SIM. Proposal: the live uses every link, and recordings only
-the links marked as allowed for them, all by default, so that they can be kept for Wi-Fi. If
-he prefers Wi-Fi only by default, just the default changes.
+Every link by default, mobile data included; it is just a setting. `FREEWHEEL_RECORDING_LINKS`: the
+source addresses allowed to carry recordings, empty for all. The live stream uses every link whatever
+it says. For scale: 8 h at the lab's 6 Mbit/s is about 22 GB. Built in step 4.
