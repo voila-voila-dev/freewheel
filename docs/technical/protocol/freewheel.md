@@ -519,9 +519,38 @@ run while the upload has a backlog (CI 45253171813: `trace-drive` 95.6 %), a qui
 packets freed (CI 45278362883: 87.6 %), the live ratio cap (`varying-bandwidth` 2922 kbit/s
 intact uncapped). Not built: resuming across a restart of either side (`roadmap.md`).
 
-## Alternative to evaluate
+## Multipath QUIC, measured (M1b step 8)
 
-Multipath QUIC with datagrams (IETF draft): a standard, but a large dependency and less control over media-aware scheduling.
+A measurement next to our transport, not a verdict (Emilien, 2026-12-06): nothing here moves the
+box or the server to QUIC. The candidate is `noq` 1.6.0 **as it is**: one Multipath QUIC
+connection, one path per modem, each SRT packet a datagram QUIC never resends, and capacity
+reports to the encoder built from noq's per-path stats. noq has one datagram queue per connection
+and fills the paths in `PathId` order, so our arrival-time scheduler is not used. The numbers are
+therefore those of noq's own path choice and default congestion control, not of Multipath QUIC in
+general. Plan: `plans/m1b-step-8.md`. The code stays on branch `m1b-step-8`.
+
+CI run 47694752478 (`d65f5a5`, 3 runs, medians), ours encrypted and without the recording upload,
+the baseline upstream ↔ upstream:
+
+| Scenario | Frames lost: QUIC / ours / baseline | Longest gap: QUIC / ours / baseline (ms) | Intact video: QUIC / ours / baseline (kbit/s) | Latency p50 / p99: QUIC, ours, baseline (ms) |
+|---|---|---|---|---|
+| `all-links-drop` | 241 / 186 / 209 | 7953 / 6138 / 6897 | 2381 / 2538 / 2434 | 2058 / 2064, 2057 / 2064, 2057 / 2064 |
+| `burst-loss` | 0 / 0 / 0 | 0 / 0 / 0 | 3084 / 3084 / 3042 | 2061 / 2135, 2057 / 2064, 2057 / 2064 |
+| `link-drop` | 174 / 0 / 0 | 5742 / 0 / 0 | 2667 / 3056 / 3028 | 2092 / 2132, 2058 / 2064, 2058 / 2064 |
+| `real-ride` | 408 / 12 / 56 | 4587 / 165 / 693 | 2620 / 2951 / 2964 | 2186 / 2219, 2075 / 2090, 2128 / 2140 |
+| `trace-city` | 71 / 0 / 0 | 1683 / 0 / 0 | 2902 / 3043 / 3022 | 2136 / 2157, 2078 / 2086, 2123 / 2133 |
+| `trace-drive` | 2047 / 164 / 1744 | 37158 / 1485 / 4092 | 556 / 2108 / 1067 | 2077 / 2164, 2089 / 2126, 2078 / 2148 |
+| `varying-bandwidth` | 1 / 0 / 0 | 33 / 0 / 0 | 3045 / 3046 / 3024 | 2149 / 2199, 2059 / 2069, 2059 / 2068 |
+
+- **Restored link** (`link-drop`): 2 % of the traffic for QUIC, 50 % for ours, 13 % for the baseline.
+- **Start on time** with the first packet, then the first answer, lost on link 1 (1 run each): no
+  frame lost by QUIC or ours.
+- **Where QUIC's frames go**: mostly the "late" class of "Why frames are lost" (163 on `link-drop`,
+  278 on `real-ride`, 1020 on `trace-drive`). In local runs on `trace-drive`, noq's default
+  congestion control filled the modems' queues, with round trips up to 18 s.
+- **Cost**: 2.1 MB of binaries against 0.5 MB, 83 crates against 37.
+- **Not measured**: CPU per datagram, build time, losing the first packets on a link other than
+  link 1, and the recording upload as a QUIC stream.
 
 ## How we decide
 
