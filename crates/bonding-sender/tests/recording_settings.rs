@@ -1,13 +1,14 @@
 //! The recording upload's settings, from the environment (`RecordingSettings::from_environment`).
 
 use std::collections::HashMap;
+use std::net::Ipv4Addr;
 use std::path::PathBuf;
 
 use bonding_sender::freewheel::{
     BASE_RTT_WINDOW_S_VARIABLE, CHUNK_BYTES_VARIABLE, DEFAULT_CHUNK_BYTES, END_IDLE_MS_VARIABLE,
-    IDLE_LIVE_BPS_VARIABLE, IN_FLIGHT_CHUNKS_VARIABLE, LIVE_RATIO_PERCENT_VARIABLE,
-    LOSS_TIMEOUT_MS_VARIABLE, QUEUE_TARGET_MS_VARIABLE, RECORDING_VARIABLE, RecordingSettings,
-    SHARE_PERCENT_VARIABLE, WINDOW_BYTES_VARIABLE, WINDOW_GAIN_CHUNKS_VARIABLE,
+    IDLE_LIVE_BPS_VARIABLE, IN_FLIGHT_CHUNKS_VARIABLE, LINKS_VARIABLE, LIVE_RATIO_PERCENT_VARIABLE,
+    LOSS_TIMEOUT_MS_VARIABLE, QUEUE_TARGET_MS_VARIABLE, RECORDINGS_DIRECTORY_VARIABLE,
+    RecordingSettings, SHARE_PERCENT_VARIABLE, WINDOW_BYTES_VARIABLE, WINDOW_GAIN_CHUNKS_VARIABLE,
 };
 
 fn read(variables: &[(&str, &str)]) -> Result<Option<RecordingSettings>, String> {
@@ -22,7 +23,7 @@ fn read(variables: &[(&str, &str)]) -> Result<Option<RecordingSettings>, String>
 #[test]
 fn no_recording_variable_is_off() {
     assert_eq!(read(&[]), Ok(None));
-    assert_eq!(read(&[(RECORDING_VARIABLE, "  ")]), Ok(None));
+    assert_eq!(read(&[(RECORDINGS_DIRECTORY_VARIABLE, "  ")]), Ok(None));
     assert_eq!(
         read(&[(SHARE_PERCENT_VARIABLE, "30")]),
         Ok(None),
@@ -33,9 +34,9 @@ fn no_recording_variable_is_off() {
 #[test]
 fn a_recording_alone_takes_every_default() {
     assert_eq!(
-        read(&[(RECORDING_VARIABLE, "/tmp/recording.bin")]),
+        read(&[(RECORDINGS_DIRECTORY_VARIABLE, "/tmp/recordings")]),
         Ok(Some(RecordingSettings::new(PathBuf::from(
-            "/tmp/recording.bin"
+            "/tmp/recordings"
         ))))
     );
     assert_eq!(DEFAULT_CHUNK_BYTES, 1_469, "a full datagram");
@@ -44,7 +45,8 @@ fn a_recording_alone_takes_every_default() {
 #[test]
 fn every_number_is_a_setting() {
     let settings = read(&[
-        (RECORDING_VARIABLE, "/tmp/recording.bin"),
+        (RECORDINGS_DIRECTORY_VARIABLE, "/tmp/recordings"),
+        (LINKS_VARIABLE, "10.1.0.2, 10.3.0.2"),
         (CHUNK_BYTES_VARIABLE, "1000"),
         (SHARE_PERCENT_VARIABLE, "75"),
         (LIVE_RATIO_PERCENT_VARIABLE, "250"),
@@ -60,7 +62,8 @@ fn every_number_is_a_setting() {
     assert_eq!(
         settings,
         Ok(Some(RecordingSettings {
-            path: PathBuf::from("/tmp/recording.bin"),
+            directory: PathBuf::from("/tmp/recordings"),
+            links: vec![Ipv4Addr::new(10, 1, 0, 2), Ipv4Addr::new(10, 3, 0, 2)],
             chunk_bytes: 1_000,
             share_percent: 75,
             live_ratio_percent: 250,
@@ -94,8 +97,9 @@ fn a_setting_out_of_range_is_refused_with_its_variable() {
         (BASE_RTT_WINDOW_S_VARIABLE, "1.5"),
         (WINDOW_BYTES_VARIABLE, "1000"),
         (IN_FLIGHT_CHUNKS_VARIABLE, "0"),
+        (LINKS_VARIABLE, "wlan0"),
     ] {
-        let error = read(&[(RECORDING_VARIABLE, "/tmp/r"), (variable, value)])
+        let error = read(&[(RECORDINGS_DIRECTORY_VARIABLE, "/tmp/r"), (variable, value)])
             .err()
             .unwrap_or_default();
         assert!(
@@ -108,7 +112,7 @@ fn a_setting_out_of_range_is_refused_with_its_variable() {
 #[test]
 fn a_live_ratio_of_zero_holds_the_upload_for_after_the_live() {
     let settings = read(&[
-        (RECORDING_VARIABLE, "/tmp/r"),
+        (RECORDINGS_DIRECTORY_VARIABLE, "/tmp/r"),
         (LIVE_RATIO_PERCENT_VARIABLE, "0"),
     ]);
     assert_eq!(

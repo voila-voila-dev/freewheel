@@ -51,9 +51,9 @@ disagree with the server's.
 - **Oldest first, one at a time.** The one being recorded is the newest, so it comes last and goes
   up as it grows. An unreadable file is reported and skipped, and tried again later; it never
   blocks the others.
-- **Identity**: a random 128-bit id per recording, kept in `<dir>/.upload/`, with the file's inode
-  and creation time. If they no longer match (another file under the same name), it is a new
-  recording. An id lost or damaged costs a full upload, never a mixed-up copy.
+- **Identity**: a random 128-bit id per recording, kept in `<dir>/.upload/` under the file's
+  inode and creation time, so renaming a file changes nothing. Another file under the same name is
+  a new recording. An id lost or damaged costs a full upload, never a mixed-up copy.
 - **Only bytes safe on the box's own disk go up.** After a power cut a file can come back
   shorter than what was read from it. A thread of its own calls `fdatasync` every 500 ms (a slow
   disk then does not read as a recording that ended) and publishes the safe length; the transport thread never waits for the disk. A file that is
@@ -149,7 +149,7 @@ locally before pushing; CI has the last word.
 3. ✅ **Box, one recording**: identity, safe length, Open / State, starting again from a State. Tests on
    the simulated network: box restart, server restart, both, a lost Open, a lost State, a failed
    write.
-4. **Box, the folder**: order, new files, unreadable files, a file replaced under the same name.
+4. ✅ **Box, the folder**: order, new files, unreadable files, a file replaced under the same name.
 5. **Always reconnecting**: start with no network, links that come and go, the server's address
    changing.
 6. **Status**: the JSON file, the command, the logs.

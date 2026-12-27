@@ -82,27 +82,43 @@ impl RecordingTransfer {
         }
     }
 
-    /// The recording as it stands on the box.
-    pub fn on_recording(&mut self, now_us: u64, recording: SafeRecording) {
+    /// The recording to send as it stands on the box; `None`: there is none now.
+    pub fn on_recording(&mut self, now_us: u64, recording: Option<SafeRecording>) {
+        let Some(recording) = recording else {
+            self.forget();
+            return;
+        };
         if self.rejected_id == Some(recording.id) {
             return;
         }
         if self.id != Some(recording.id) {
-            if self.id.is_some() {
-                self.number = self.number.wrapping_add(1);
-            }
+            self.forget();
             self.id = Some(recording.id);
             self.rejected_id = None;
-            self.answer = None;
-            self.upload.forget_recording();
             self.ask_at_us = Some(now_us);
         }
         let ended = self.upload.ended();
-        self.upload.on_recording_bytes(now_us, recording.bytes);
+        self.upload
+            .on_recording_bytes(now_us, recording.bytes, recording.finished);
         if self.upload.ended() != ended {
             // The server marks a recording whole once it knows it ended.
             self.ask_at_us = Some(now_us);
         }
+    }
+
+    /// Nothing to send any more; the next recording takes the next number.
+    fn forget(&mut self) {
+        if self.id.take().is_some() {
+            self.number = self.number.wrapping_add(1);
+            self.answer = None;
+            self.upload.forget_recording();
+        }
+    }
+
+    /// The recording being sent.
+    #[must_use]
+    pub const fn id(&self) -> Option<RecordingId> {
+        self.id
     }
 
     /// A link (re)opened: the server may have restarted, it is asked at once.
@@ -143,10 +159,8 @@ impl RecordingTransfer {
             .map(|range| range.end)
             .fold(state.contiguous_bytes, u64::max);
         if held_end > self.upload.recording_bytes() {
-            self.rejected_id = self.id.take();
-            self.number = self.number.wrapping_add(1);
-            self.answer = None;
-            self.upload.forget_recording();
+            self.rejected_id = self.id;
+            self.forget();
             return AnswerOutcome::NotThisRecording;
         }
         let previous = self.answer.replace(Answer {

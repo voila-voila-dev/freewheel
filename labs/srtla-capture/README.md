@@ -127,8 +127,8 @@ Off by default: a bare run is as before. A scenario may set `RECORDING=0` itself
 | `FREEWHEEL_RECORDING_*` | the sender's and the receiver's own settings (`RecordingSettings` of `bonding-sender` and `bonding-receiver`), passed through | theirs |
 
 How (`lib/recording.sh`): once SRT is connected, stream 1's recording is written from
-`/dev/urandom` through `pv` at the rate into `/tmp/freewheel-recording.1.bin`, as long as the
-stream; `freewheel-sender` gets `FREEWHEEL_RECORDING` pointing there, `freewheel-receiver`
+`/dev/urandom` through `pv` at the rate into `/tmp/freewheel-box-recordings.1/recording.bin`, as
+long as the stream; `freewheel-sender` gets that directory in `FREEWHEEL_RECORDINGS_DIR`, `freewheel-receiver`
 `FREEWHEEL_RECORDING_DIR=/tmp/freewheel-recordings` (the copy is
 `<box public key>/<recording id>.partial`, renamed `.recording` once whole). Once written, a watcher `cmp`s the copy
 every 0.5 s. After the scenario's `run`, the lab waits for it (the links stay as they are), then

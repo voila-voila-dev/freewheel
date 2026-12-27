@@ -108,6 +108,7 @@ impl SenderIo for SenderSide {
         self.recording.as_ref().map(|recording| SafeRecording {
             id: RecordingId::from_bytes([self.recording_id; RecordingId::LEN]),
             bytes: recording.len() as u64,
+            finished: false,
         })
     }
     fn renew_recording_id(&mut self) {
@@ -328,7 +329,7 @@ impl Network {
         }
         if let Some(settings) = &self.recording_settings {
             self.receiver
-                .enable_recording(&ReceiverRecordingSettings::new(settings.path.clone()));
+                .enable_recording(&ReceiverRecordingSettings::new(settings.directory.clone()));
         }
         self.receiver_side.restarts += 1;
         self.receiver_side.answers.clear();
@@ -433,7 +434,7 @@ impl Network {
     pub fn enable_recording(&mut self, settings: &RecordingSettings) {
         self.sender.enable_recording(settings);
         self.receiver
-            .enable_recording(&ReceiverRecordingSettings::new(settings.path.clone()));
+            .enable_recording(&ReceiverRecordingSettings::new(settings.directory.clone()));
         self.sender_side.recording = Some(Vec::new());
         self.receiver_side.store = Some(RecordingStore::new(MemoryDisk::default()));
         self.recording_settings = Some(settings.clone());

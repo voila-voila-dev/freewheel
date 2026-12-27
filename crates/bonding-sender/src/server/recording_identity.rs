@@ -1,79 +1,86 @@
-//! What makes a file the same recording after a restart: a random id kept beside it.
+//! What makes a file the same recording after a restart: a random id kept beside it, in
+//! `.upload/<file mark>.id`.
 
+use std::collections::HashSet;
 use std::ffi::OsString;
-use std::fs::{self, File, Metadata};
+use std::fs::{self, File};
 use std::io::{self, Write};
-use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
-use std::time::UNIX_EPOCH;
 
 use bonding_protocol::freewheel::RecordingId;
 
+use super::file_mark::FileMark;
 use super::random_bytes::random_bytes;
 
-/// Beside the recordings: `.upload/<file name>.id`.
 const DIRECTORY: &str = ".upload";
+const EXTENSION: &str = "id";
 
-/// The id of the file at `path`: the one kept beside it if it was given to this very file (same
-/// inode, same creation time), else a new one, kept.
-///
-/// # Errors
-/// The new id could not be drawn or kept.
-pub(crate) fn recording_id(path: &Path, metadata: &Metadata) -> io::Result<RecordingId> {
-    let kept = fs::read_to_string(identity_path(path)?)
-        .ok()
-        .and_then(|text| {
-            let (id, file) = text.trim_end().split_once(' ')?;
-            (file == file_mark(metadata)).then(|| parse_id(id))?
-        });
-    kept.map_or_else(|| new_recording_id(path, metadata), Ok)
+/// The ids of the recordings of one directory.
+#[derive(Debug)]
+pub(crate) struct RecordingIdentities {
+    directory: PathBuf,
 }
 
-/// A new id for the file at `path`, kept in place of any other.
-///
-/// # Errors
-/// It could not be drawn or kept.
-pub(crate) fn new_recording_id(path: &Path, metadata: &Metadata) -> io::Result<RecordingId> {
-    let id = RecordingId::from_bytes(random_bytes()?);
-    let kept = identity_path(path)?;
-    let directory = kept.parent().ok_or(io::ErrorKind::InvalidInput)?;
-    fs::create_dir_all(directory)?;
-    let next = kept.with_extension("next");
-    let mut file = File::create(&next)?;
-    writeln!(file, "{id} {}", file_mark(metadata))?;
-    file.sync_all()?;
-    fs::rename(&next, &kept)?;
-    File::open(directory)?.sync_all()?;
-    Ok(id)
-}
+impl RecordingIdentities {
+    /// The ids kept in `recordings`, created when the first one is.
+    pub(crate) fn new(recordings: &Path) -> Self {
+        Self {
+            directory: recordings.join(DIRECTORY),
+        }
+    }
 
-fn identity_path(path: &Path) -> io::Result<PathBuf> {
-    let mut name: OsString = path
-        .file_name()
-        .ok_or(io::ErrorKind::InvalidInput)?
-        .to_owned();
-    name.push(".id");
-    Ok(path
-        .parent()
-        .unwrap_or_else(|| Path::new(""))
-        .join(DIRECTORY)
-        .join(name))
-}
+    /// The id kept for `file`, else a new one, kept. A damaged one is a new one.
+    ///
+    /// # Errors
+    /// The new id could not be drawn or kept.
+    pub(crate) fn get(&self, file: FileMark) -> io::Result<RecordingId> {
+        fs::read_to_string(self.path(file))
+            .ok()
+            .and_then(|text| parse_id(text.trim_end()))
+            .map_or_else(|| self.renew(file), Ok)
+    }
 
-/// Tells a file from another that took its name: its inode, and its creation time (inodes are
-/// used again) where the file system has one.
-fn file_mark(metadata: &Metadata) -> String {
-    let created_ns = metadata
-        .created()
-        .ok()
-        .and_then(|created| created.duration_since(UNIX_EPOCH).ok())
-        .map_or(0, |since| since.as_nanos());
-    format!("{} {created_ns}", metadata.ino())
+    /// A new id for `file`, kept in place of any other.
+    ///
+    /// # Errors
+    /// It could not be drawn or kept.
+    pub(crate) fn renew(&self, file: FileMark) -> io::Result<RecordingId> {
+        let id = RecordingId::from_bytes(random_bytes()?);
+        fs::create_dir_all(&self.directory)?;
+        let kept = self.path(file);
+        let next = kept.with_extension("next");
+        let mut out = File::create(&next)?;
+        writeln!(out, "{id}")?;
+        out.sync_all()?;
+        fs::rename(&next, &kept)?;
+        File::open(&self.directory)?.sync_all()?;
+        Ok(id)
+    }
+
+    /// Forgets the ids of files that are gone, `files` being all there are: where the file system
+    /// has no creation time, another file may get the same mark one day.
+    pub(crate) fn keep_only(&self, files: impl Iterator<Item = FileMark>) {
+        let kept: HashSet<OsString> = files
+            .map(|file| format!("{file}.{EXTENSION}").into())
+            .collect();
+        let Ok(entries) = fs::read_dir(&self.directory) else {
+            return;
+        };
+        for entry in entries.flatten() {
+            if !kept.contains(&entry.file_name()) {
+                let _ = fs::remove_file(entry.path());
+            }
+        }
+    }
+
+    fn path(&self, file: FileMark) -> PathBuf {
+        self.directory.join(format!("{file}.{EXTENSION}"))
+    }
 }
 
 fn parse_id(text: &str) -> Option<RecordingId> {
     let mut bytes = [0; RecordingId::LEN];
-    if text.len() != 2 * bytes.len() || !text.is_ascii() {
+    if text.len() != 2 * bytes.len() || !text.bytes().all(|byte| byte.is_ascii_hexdigit()) {
         return None;
     }
     for (index, byte) in bytes.iter_mut().enumerate() {

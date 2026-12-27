@@ -169,7 +169,7 @@ start_sender() {
 	shift
 	write_sender_ips "$sender" "$@"
 	local max_video_bps="" audio_bps="" recording="" private_key="" server_key=""
-	if recording_on; then recording=$(recording_path "$sender"); fi
+	if recording_on; then recording=$(recordings_directory "$sender"); fi
 	if [ "${SENDER:-upstream}" = transport ] && [ "$FREEWHEEL_PLAINTEXT" = 0 ]; then
 		make_keys
 		private_key=$KEYS_DIR/box.$sender.key
@@ -183,7 +183,7 @@ start_sender() {
 		status=0
 		FREEWHEEL_CAPACITY_SOCKET="$CAPACITY_SOCKET_PREFIX.$sender.sock" \
 			FREEWHEEL_MAX_VIDEO_BPS="$max_video_bps" FREEWHEEL_AUDIO_BPS="$audio_bps" \
-			FREEWHEEL_RECORDING="$recording" FREEWHEEL_PLAINTEXT="$FREEWHEEL_PLAINTEXT" \
+			FREEWHEEL_RECORDINGS_DIR="$recording" FREEWHEEL_PLAINTEXT="$FREEWHEEL_PLAINTEXT" \
 			FREEWHEEL_PRIVATE_KEY="$private_key" FREEWHEEL_SERVER_PUBLIC_KEY="$server_key" \
 			FREEWHEEL_CIPHER="$FREEWHEEL_CIPHER" \
 			in_box "$SENDER_PROGRAM" "$((6000 + sender))" "$RECEIVER_IP" "$SRTLA_PORT" "/tmp/srtla_ips.$sender" \

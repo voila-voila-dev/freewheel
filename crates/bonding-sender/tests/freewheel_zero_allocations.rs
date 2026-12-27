@@ -87,6 +87,7 @@ impl SenderIo for Mailbox {
         Some(SafeRecording {
             id: RecordingId::from_bytes([1; RecordingId::LEN]),
             bytes: self.recording_bytes,
+            finished: false,
         })
     }
     fn read_recording(&mut self, offset: u64, out: &mut [u8]) -> Result<(), IoFailure> {

@@ -67,9 +67,10 @@ pub struct Sender {
     padding_bytes: u64,
     /// The recording upload, once [`enable_recording`](Self::enable_recording) has been called.
     recording: Option<RecordingTransfer>,
-    /// What the logs were told of it: it ended, it is safe, the server refuses it.
+    /// The source addresses of the links that carry it; empty: every one.
+    recording_links: Vec<Ipv4Addr>,
+    /// What the logs were told of it: it ended, the server refuses it.
     recording_ended_reported: bool,
-    recording_safe_reported: bool,
     recording_refused_reported: bool,
     /// The upload's share of a link's spare room, in per cent, and the queue beyond which it
     /// sends nothing there, in microseconds ([`RecordingSettings`]).
@@ -118,7 +119,7 @@ impl Sender {
             padding_bytes: 0,
             recording: None,
             recording_ended_reported: false,
-            recording_safe_reported: false,
+            recording_links: Vec::new(),
             recording_refused_reported: false,
             spare_shares: SpareShares {
                 share_percent: 0,
@@ -174,6 +175,10 @@ impl Sender {
             .min(self.wire.max_recording_chunk_len());
         let settings = &settings;
         self.recording = Some(RecordingTransfer::new(settings));
+        self.recording_links.clone_from(&settings.links);
+        for link in &mut self.links {
+            link.carries_recordings = carries_recordings(&self.recording_links, link.source);
+        }
         self.spare_shares = SpareShares {
             share_percent: settings.share_percent,
             live_ratio_percent: settings.live_ratio_percent,
@@ -215,8 +220,9 @@ impl Sender {
             }
             let handle = LinkHandle::new(self.next_handle);
             self.next_handle += 1;
-            self.links
-                .push(Link::new(handle, *source, self.next_link_id));
+            let mut link = Link::new(handle, *source, self.next_link_id);
+            link.carries_recordings = carries_recordings(&self.recording_links, *source);
+            self.links.push(link);
             self.next_link_id = self.next_link_id.wrapping_add(1);
             io.report(SenderEvent::LinkAdded { source: *source });
             added += 1;
@@ -647,6 +653,7 @@ impl Sender {
                 .enumerate()
                 .filter(|(_, link)| {
                     link.usable()
+                        && link.carries_recordings
                         && link.estimate.has_rtt()
                         && !link.probe.busy()
                         && !link.proven_full(now_us)
@@ -704,15 +711,12 @@ impl Sender {
     }
 
     /// Reads how long the recording is, finds lost chunks by their timeout, asks the server where
-    /// it stands when that is due, and tells the logs when the recording ended and when all of it
-    /// is safe.
+    /// it stands when that is due, and tells the logs when the recording ended.
     fn follow_recording(&mut self, now_us: u64, io: &mut impl SenderIo) {
         let Some(transfer) = &mut self.recording else {
             return;
         };
-        if let Some(recording) = io.recording() {
-            transfer.on_recording(now_us, recording);
-        }
+        transfer.on_recording(now_us, io.recording());
         transfer.upload_mut().expire(now_us);
         let upload = transfer.upload();
         if !upload.ended() {
@@ -721,16 +725,6 @@ impl Sender {
             self.recording_ended_reported = true;
             io.report(SenderEvent::RecordingEnded {
                 bytes: upload.recording_bytes(),
-            });
-        }
-        if !transfer.safe() {
-            self.recording_safe_reported = false;
-        } else if !self.recording_safe_reported {
-            self.recording_safe_reported = true;
-            io.report(SenderEvent::RecordingDelivered {
-                bytes: upload.recording_bytes(),
-                sent_chunks: upload.sent_chunks(),
-                lost_chunks: upload.lost_chunks(),
             });
         }
         self.send_recording_question(now_us, io);
@@ -752,10 +746,11 @@ impl Sender {
         }) else {
             return;
         };
-        let usable = self.links.iter().filter(|link| link.usable()).count();
+        let allowed = |link: &Link| link.usable() && link.carries_recordings;
+        let usable = self.links.iter().filter(|link| allowed(link)).count();
         let Some(link) = asked
             .checked_rem(usable)
-            .and_then(|turn| self.links.iter_mut().filter(|link| link.usable()).nth(turn))
+            .and_then(|turn| self.links.iter_mut().filter(|link| allowed(link)).nth(turn))
         else {
             return;
         };
@@ -804,6 +799,7 @@ impl Sender {
         let Some(transfer) = &mut self.recording else {
             return;
         };
+        let was_safe = transfer.safe();
         match transfer.on_answer(now_us, state) {
             AnswerOutcome::Nothing => {}
             AnswerOutcome::Resumed => io.report(SenderEvent::RecordingResumed {
@@ -813,6 +809,17 @@ impl Sender {
                 io.report(SenderEvent::RecordingReplaced);
                 io.renew_recording_id();
             }
+        }
+        if let Some(id) = transfer.id().filter(|id| *id == state.id) {
+            io.on_recording_safe(id, transfer.safe_bytes(), transfer.safe());
+        }
+        if transfer.safe() && !was_safe {
+            let upload = transfer.upload();
+            io.report(SenderEvent::RecordingDelivered {
+                bytes: upload.recording_bytes(),
+                sent_chunks: upload.sent_chunks(),
+                lost_chunks: upload.lost_chunks(),
+            });
         }
         let refused = matches!(
             transfer.status(),
@@ -871,7 +878,7 @@ impl Sender {
                 // A link back from a stall is probed at the rate it had, whatever the others.
                 let returning = link.probe.known_bps.is_some();
                 if !below_maximum
-                    || !((wanted && !uploading) || returning)
+                    || !((wanted && !(uploading && link.carries_recordings)) || returning)
                     || !link.estimate.has_rtt()
                     || link.proven_full(now_us)
                     || !link.probe.due(now_us)
@@ -917,7 +924,9 @@ impl Sender {
                     header,
                     sequence,
                     now_us,
-                    self.recording.as_mut().filter(|_| !upload_held),
+                    self.recording
+                        .as_mut()
+                        .filter(|_| !upload_held && link.carries_recordings),
                 ) else {
                     stall(
                         link,
@@ -1049,6 +1058,11 @@ const MICROSECONDS_PER_SECOND: u64 = 1_000_000;
 /// One padding datagram: the largest the wire carries.
 const PADDING_DATAGRAM_BYTES: u64 = MAX_DATAGRAM_LEN as u64;
 static PADDING: [u8; MAX_DATA_PAYLOAD_LEN] = [0; MAX_DATA_PAYLOAD_LEN];
+
+/// `links` (every link if empty) lets the one from `source` carry recordings.
+fn carries_recordings(links: &[Ipv4Addr], source: Ipv4Addr) -> bool {
+    links.is_empty() || links.contains(&source)
+}
 
 fn accept(link: &mut Link, now_us: u64, io: &mut impl SenderIo) {
     if !link.joined || link.stalled {

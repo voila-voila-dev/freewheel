@@ -2,6 +2,8 @@
 
 use std::net::{Ipv4Addr, SocketAddrV4};
 
+use bonding_protocol::freewheel::RecordingId;
+
 use super::link_handle::LinkHandle;
 use super::safe_recording::SafeRecording;
 use super::sender_event::SenderEvent;
@@ -44,6 +46,12 @@ pub trait SenderIo {
     /// for the disk; the default has none.
     fn recording(&mut self) -> Option<SafeRecording> {
         None
+    }
+
+    /// `bytes` of the recording `id` are on the server's disk, from its start; `whole`: it ended
+    /// there, another one may take its place.
+    fn on_recording_safe(&mut self, id: RecordingId, bytes: u64, whole: bool) {
+        let _ = (id, bytes, whole);
     }
 
     /// The server knows another recording under this one's id: gives it a new one, which

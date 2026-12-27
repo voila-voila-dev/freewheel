@@ -1,15 +1,19 @@
 //! How the sender uploads the full-quality recording (M1b step 6, the background class): every
 //! number of the upload, read from the environment by `freewheel-sender`.
 
+use std::net::Ipv4Addr;
 use std::path::PathBuf;
 
 use bonding_protocol::freewheel::MAX_RECORDING_CHUNK_LEN;
 
 use super::setting_error::SettingError;
 
-/// The recording to upload: switches the upload on. Unset or empty: no upload, and the sender
-/// behaves exactly as without the background class (its capacity probing pads instead).
-pub const RECORDING_VARIABLE: &str = "FREEWHEEL_RECORDING";
+/// The directory of the recordings to upload: switches the upload on. Unset or empty: no upload,
+/// and the sender behaves exactly as without the background class (its capacity probing pads
+/// instead).
+pub const RECORDINGS_DIRECTORY_VARIABLE: &str = "FREEWHEEL_RECORDINGS_DIR";
+/// [`RecordingSettings::links`]: IPv4 addresses, separated by commas or spaces.
+pub const LINKS_VARIABLE: &str = "FREEWHEEL_RECORDING_LINKS";
 /// [`RecordingSettings::chunk_bytes`].
 pub const CHUNK_BYTES_VARIABLE: &str = "FREEWHEEL_RECORDING_CHUNK_BYTES";
 /// [`RecordingSettings::share_percent`].
@@ -81,8 +85,13 @@ const PERCENT: u64 = 100;
 /// `*_VARIABLE` constants), and has a default (the `DEFAULT_*` constants).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RecordingSettings {
-    /// The recording, a file that may still be growing ([`RECORDING_VARIABLE`]).
-    pub path: PathBuf,
+    /// The directory of the recordings, the newest of which may still be growing
+    /// ([`RECORDINGS_DIRECTORY_VARIABLE`]).
+    pub directory: PathBuf,
+    /// The source addresses of the links that carry recordings; empty, the default: every link,
+    /// mobile data included ([`LINKS_VARIABLE`]). The live stream uses every link whatever this
+    /// says.
+    pub links: Vec<Ipv4Addr>,
     /// Recording bytes per datagram, from 1 to [`MAX_RECORDING_CHUNK_LEN`]
     /// ([`CHUNK_BYTES_VARIABLE`], default [`DEFAULT_CHUNK_BYTES`]).
     pub chunk_bytes: usize,
@@ -132,11 +141,12 @@ pub struct RecordingSettings {
 }
 
 impl RecordingSettings {
-    /// Settings for `path` with every default.
+    /// Settings for `directory` with every default.
     #[must_use]
-    pub const fn new(path: PathBuf) -> Self {
+    pub const fn new(directory: PathBuf) -> Self {
         Self {
-            path,
+            directory,
+            links: Vec::new(),
             chunk_bytes: DEFAULT_CHUNK_BYTES,
             share_percent: DEFAULT_SHARE_PERCENT,
             live_ratio_percent: DEFAULT_LIVE_RATIO_PERCENT,
@@ -152,7 +162,7 @@ impl RecordingSettings {
     }
 
     /// Reads the settings from environment variables, through `variable` (`std::env::var` in
-    /// the binary): `None` when [`RECORDING_VARIABLE`] is unset or empty (no upload), else the
+    /// the binary): `None` when [`RECORDINGS_DIRECTORY_VARIABLE`] is unset or empty (no upload), else the
     /// defaults with what the other variables set. An empty variable counts as unset.
     ///
     /// # Errors
@@ -165,10 +175,10 @@ impl RecordingSettings {
                 .map(|value| value.trim().to_owned())
                 .filter(|value| !value.is_empty())
         };
-        let Some(path) = read(RECORDING_VARIABLE) else {
+        let Some(directory) = read(RECORDINGS_DIRECTORY_VARIABLE) else {
             return Ok(None);
         };
-        let defaults = Self::new(PathBuf::from(path));
+        let defaults = Self::new(PathBuf::from(directory));
         let number = |name: &'static str, low: u64, high: u64, unit: &str| {
             read(name)
                 .map(|value| match value.parse::<u64>() {
@@ -214,6 +224,7 @@ impl RecordingSettings {
         )?
         .and_then(|chunks| usize::try_from(chunks).ok());
         Ok(Some(Self {
+            links: read_links(&read(LINKS_VARIABLE).unwrap_or_default())?,
             chunk_bytes: chunk_bytes.unwrap_or(defaults.chunk_bytes),
             share_percent: number(SHARE_PERCENT_VARIABLE, 1, PERCENT, "a whole per cent")?
                 .unwrap_or(defaults.share_percent),
@@ -252,4 +263,18 @@ impl RecordingSettings {
             ..defaults
         }))
     }
+}
+
+/// The addresses of [`LINKS_VARIABLE`], separated by commas or spaces.
+fn read_links(text: &str) -> Result<Vec<Ipv4Addr>, SettingError> {
+    text.split([',', ' '])
+        .filter(|address| !address.is_empty())
+        .map(|address| {
+            address.parse::<Ipv4Addr>().map_err(|_| SettingError {
+                variable: LINKS_VARIABLE,
+                value: address.to_owned(),
+                expected: "IPv4 addresses separated by commas".to_owned(),
+            })
+        })
+        .collect()
 }

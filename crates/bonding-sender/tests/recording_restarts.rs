@@ -3,6 +3,7 @@
 
 mod freewheel_network;
 
+use std::net::Ipv4Addr;
 use std::path::PathBuf;
 
 use bonding_protocol::freewheel::RecordingStatus;
@@ -178,6 +179,35 @@ fn a_recording_that_grows_after_all_is_whole_again_at_its_new_end() {
     network.run(100 * MS, 0);
     assert!(!safe(&network));
     assert_safe_within(&mut network, 20);
+}
+
+/// Only the link that may carry recordings does, questions included; the live stream uses both.
+#[test]
+fn a_link_left_out_carries_no_recording() {
+    let mut network = Network::new(&[
+        LinkSpec::new(30 * MS, 8 * MBPS),
+        LinkSpec::new(50 * MS, 8 * MBPS),
+    ]);
+    let mut settings = RecordingSettings::new(PathBuf::from("/unused"));
+    settings.links = vec![Ipv4Addr::new(10, 2, 0, 2)];
+    network.enable_recording(&settings);
+    network.record(&random_bytes(2_000_000, 3));
+    network.run(2 * S, 0);
+    let counts = network.take_data_counts();
+    assert_eq!(counts[0], 0, "{counts:?}");
+    assert!(counts[1] > 100, "{counts:?}");
+    network.take_live_counts();
+    network.run(S, 4 * MBPS);
+    let live = network.take_live_counts();
+    assert!(live.iter().all(|packets| *packets > 50), "{live:?}");
+    // Without it, the recording waits, whatever else is up.
+    network.set_up(1, false);
+    network.run(2 * S, 0);
+    network.take_data_counts();
+    network.run(2 * S, 0);
+    assert_eq!(network.take_data_counts(), [0, 0]);
+    network.set_up(1, true);
+    assert_safe_within(&mut network, 30);
 }
 
 /// Either side dies at random moments, and links drop, while the recording grows; then all is

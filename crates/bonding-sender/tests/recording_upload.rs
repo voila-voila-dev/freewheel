@@ -44,7 +44,7 @@ impl Script {
     /// The recording is `bytes` long, `later_us` from now.
     fn grows_to(&mut self, bytes: u64, later_us: u64) -> bool {
         self.now_us += later_us;
-        self.upload.on_recording_bytes(self.now_us, bytes)
+        self.upload.on_recording_bytes(self.now_us, bytes, false)
     }
 
     /// Sends up to `count` chunks on `link`: (sequence, chunk) of each.
@@ -112,6 +112,13 @@ fn whole_chunks_while_it_grows_then_the_tail_once_it_ended() {
     script.ack(0, last, &[(first, last)]);
     assert!(script.upload.all_acknowledged());
     assert_eq!(script.upload.delivered_bytes(), 2_500);
+}
+
+#[test]
+fn a_recording_known_to_have_finished_sends_its_tail_at_once() {
+    let mut script = Script::new(&settings());
+    assert!(script.upload.on_recording_bytes(0, 2_500, true));
+    assert_eq!(offsets(&script.send(0, 10)), [0, 1_000, 2_000]);
 }
 
 #[test]

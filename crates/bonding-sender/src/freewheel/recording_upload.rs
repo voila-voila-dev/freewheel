@@ -68,8 +68,10 @@ impl RecordingUpload {
         }
     }
 
-    /// Another recording comes: nothing of it is seen yet. The counts of chunks go on.
+    /// Another recording comes: nothing of it is seen yet.
     pub fn forget_recording(&mut self) {
+        self.sent_chunks = 0;
+        self.lost_chunks = 0;
         self.recording_bytes = 0;
         self.grew_at_us = None;
         self.ended_at_us = None;
@@ -99,9 +101,9 @@ impl RecordingUpload {
     }
 
     /// The recording is `bytes` long at `now_us` (it only grows: a shorter length is ignored).
-    /// Returns `true` when this call finds it ended: it has not grown for
-    /// [`RecordingSettings::end_idle_us`].
-    pub fn on_recording_bytes(&mut self, now_us: u64, bytes: u64) -> bool {
+    /// Returns `true` when this call finds it ended: it is known to have `finished`, or has not
+    /// grown for [`RecordingSettings::end_idle_us`].
+    pub fn on_recording_bytes(&mut self, now_us: u64, bytes: u64, finished: bool) -> bool {
         if bytes > self.recording_bytes || self.grew_at_us.is_none() {
             if bytes > self.recording_bytes {
                 self.ended_at_us = None;
@@ -110,12 +112,11 @@ impl RecordingUpload {
             }
             self.recording_bytes = self.recording_bytes.max(bytes);
             self.grew_at_us = Some(now_us);
-            return false;
         }
         let idle = self
             .grew_at_us
             .is_some_and(|at_us| now_us.saturating_sub(at_us) >= self.end_idle_us);
-        if idle && self.ended_at_us.is_none() {
+        if (finished || idle) && self.ended_at_us.is_none() {
             self.ended_at_us = Some(now_us);
             return true;
         }

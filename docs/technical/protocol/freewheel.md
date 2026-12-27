@@ -438,8 +438,10 @@ class leaves, resumed across link outages (plan and Emilien's decisions:
 **Everything is a setting, off by default.** One type per side, read from the environment by
 the binaries only:
 
-- `bonding_sender::freewheel::RecordingSettings`: `FREEWHEEL_RECORDING` (the recording's path;
-  unset, no upload), then `FREEWHEEL_RECORDING_` + `CHUNK_BYTES` (1469, a full datagram),
+- `bonding_sender::freewheel::RecordingSettings`: `FREEWHEEL_RECORDINGS_DIR` (the
+  directory of the recordings; unset, no upload), `FREEWHEEL_RECORDING_LINKS` (the source addresses
+  of the links that carry them, separated by commas; every link by default, mobile data included),
+  then `FREEWHEEL_RECORDING_` + `CHUNK_BYTES` (1469, a full datagram),
   `SHARE_PERCENT` (of the room the live traffic leaves; 100), `LIVE_RATIO_PERCENT` (of the
   live bytes in flight on the link, while the live stream runs; 75 since step 7, 100 before; 0:
   nothing during the live, everything after), `QUEUE_TARGET_MS` (10),
@@ -472,11 +474,18 @@ resume, so there is no special case.
   `tests/recording_restarts.rs`: either side or both restarted, the server's power cut, questions
   or answers lost, failed writes, a full disk, and random mixes of them.
 
-**On the box** (`RecordingFile`), a thread of its own follows the file: every 500 ms it calls
-`fdatasync` if the file grew, then says its new length. Only those bytes go up: after a power cut the
-box never has less than the server. The recording's id is random, kept in `.upload/<file name>.id`
-beside it with the file's inode and creation time; another file, or the same one emptied and
-written again while the sender runs, gets a new id. **A recording must only grow at its end, and each one
+**On the box** (`RecordingFolder`), a thread of its own follows the directory, read again every
+500 ms: every regular file in it, hidden ones aside, is a recording. They go up **oldest first, one at
+a time** (`RecordingQueue`); once the server has one whole, the next comes. The one being recorded
+is the newest: it comes last and goes up as it grows. A recording older than another has finished:
+its tail goes at once, without waiting `END_IDLE_MS`. One that cannot be read is left aside 30 s,
+said once, and tried again; it never holds the others. After a restart of the box each one is asked
+about again, a round trip for those already safe. The thread calls `fdatasync` on the
+recording going up when it grew, then says its new length. Only those bytes go up: after a power cut
+the box never has less than the server. A recording's id is random, kept in
+`.upload/<inode>-<creation time>.id`: renaming the file keeps it; another file, or the same one
+emptied and written again while the sender runs, gets a new one. Tests: `tests/recording_queue.rs`, and
+`tests/recording_folder.rs`, on real files and sockets. **A recording must only grow at its end, and each one
 must be a new file**: one emptied and written again past its former length while the sender is
 stopped cannot be told from the first.
 

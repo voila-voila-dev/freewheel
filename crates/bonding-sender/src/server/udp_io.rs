@@ -3,12 +3,13 @@
 use std::io::ErrorKind;
 use std::net::{Ipv4Addr, SocketAddrV4, UdpSocket};
 
+use bonding_protocol::freewheel::RecordingId;
 use net_sys::set_send_buffer_bytes;
 
 use crate::srtla::{IoFailure, LinkHandle, SafeRecording, SenderEvent, SenderIo};
 
 use super::log_line::log_line;
-use super::recording_file::RecordingFile;
+use super::recording_folder::RecordingFolder;
 
 /// Send buffer asked for each link socket, as upstream does (Linux grants at most
 /// `net.core.wmem_max`, doubled).
@@ -25,7 +26,7 @@ pub const SEND_BUFFER_BYTES: usize = 8 * 1024 * 1024;
 pub struct UdpIo {
     listen: UdpSocket,
     links: Vec<LinkSocket>,
-    recording: Option<RecordingFile>,
+    recordings: Option<RecordingFolder>,
 }
 
 /// One link's socket, and the receiver it is connected to (if any yet).
@@ -43,14 +44,14 @@ impl UdpIo {
         Self {
             listen,
             links: Vec::new(),
-            recording: None,
+            recordings: None,
         }
     }
 
-    /// Reads the recording to upload from `recording`.
+    /// Uploads `recordings`.
     #[must_use]
-    pub fn with_recording(mut self, recording: RecordingFile) -> Self {
-        self.recording = Some(recording);
+    pub fn with_recordings(mut self, recordings: RecordingFolder) -> Self {
+        self.recordings = Some(recordings);
         self
     }
 
@@ -140,18 +141,24 @@ impl SenderIo for UdpIo {
     }
 
     fn recording(&mut self) -> Option<SafeRecording> {
-        self.recording.as_mut().and_then(RecordingFile::safe)
+        self.recordings.as_mut().and_then(RecordingFolder::current)
     }
 
     fn renew_recording_id(&mut self) {
-        if let Some(recording) = &self.recording {
-            recording.renew_id();
+        if let Some(recordings) = &self.recordings {
+            recordings.renew_id();
+        }
+    }
+
+    fn on_recording_safe(&mut self, id: RecordingId, bytes: u64, whole: bool) {
+        if let Some(recordings) = &self.recordings {
+            recordings.on_safe(id, bytes, whole);
         }
     }
 
     fn read_recording(&mut self, offset: u64, out: &mut [u8]) -> Result<(), IoFailure> {
-        self.recording
-            .as_ref()
+        self.recordings
+            .as_mut()
             .ok_or(IoFailure)?
             .read_at(offset, out)
     }
