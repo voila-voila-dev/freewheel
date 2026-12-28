@@ -1,23 +1,21 @@
-//! The studio's brain.
+//! The studio's brain: its clock, its cameras, and what each output gets.
 
-use core::fmt;
-
-use super::input::Input;
-use super::{
-    Fade, INPUTS, InputId, MICROSECONDS_PER_SECOND, Moment, PICTURES_PER_SECOND, SavedState,
-    Settings,
-};
-use crate::scene::{SceneCollection, SceneId};
+use super::camera_state::CameraState;
+use super::moment::Wanted;
+use super::output_state::{OutputState, SceneChoice};
+use super::{Moment, Refusal, SavedOutput, SavedState, Settings, Shown};
+use crate::Id;
+use crate::show::{Output, Show, Value, ValueSlot};
 
 /// Whether viewers get a stream.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum OnAir {
-    /// No live. The camera's first picture starts one.
+    /// No live. A camera's first picture starts one, if the show says so.
     Ready,
-    /// A live is on: one picture after another, without a hole.
+    /// A live is on: one picture after another on every output, without a hole.
     Live,
-    /// Somebody stopped the live. The camera, which may still be sending, does not start another one
-    /// before it has been away for [`Settings::long_absence_us`]; a person can.
+    /// Somebody stopped the live. A camera, which may still be sending, does not start another one
+    /// before every camera has been away for as long as ends a live; a person can.
     Stopped,
 }
 
@@ -33,81 +31,78 @@ impl OnAir {
     }
 }
 
-/// A scene was asked for that the collection does not have.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct UnknownScene(pub SceneId);
-
-impl fmt::Display for UnknownScene {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(formatter, "there is no scene {}", self.0)
-    }
-}
-
-impl core::error::Error for UnknownScene {}
-
-/// Decides what is on air. See the [module](super).
+/// Decides what each output shows. See the [module](super).
 #[derive(Debug, Clone)]
 pub struct Studio {
-    settings: Settings,
-    scenes: SceneCollection,
-    on_air: OnAir,
-    /// The scene people want. What is shown can be the waiting scene instead.
-    chosen: SceneId,
-    muted: bool,
-    inputs: [Input; INPUTS],
-    /// The way in on air.
-    camera: Option<InputId>,
-    /// The last picture of any way in, or when the live started without one.
+    pub(super) settings: Settings,
+    pub(super) show: Show,
+    pub(super) on_air: OnAir,
+    /// In the show's order, as the outputs and the values.
+    cameras: Vec<CameraState>,
+    pub(super) outputs: Vec<OutputState>,
+    pub(super) values: Vec<Value>,
+    /// The last picture of any camera, or when the live started without one.
     last_seen_us: u64,
-    /// How long the camera had already been away at `last_seen_us`, before a restart of the studio.
+    /// How long every camera had already been away at `last_seen_us`, before a restart of the studio.
     earlier_absence_us: u64,
-    /// The scene of the last moment, and the fade that led to it.
-    shown: SceneId,
-    fade: Option<Fade>,
+    /// The last moment made; before the first one, what it will start from.
+    moment: Moment,
     /// When picture 0 was due.
     started_us: u64,
     next_number: u64,
     /// How long the live had lasted before a restart of the studio.
     earlier_us: u64,
+    pub(super) next_cue: u64,
 }
 
 impl Studio {
-    /// A studio without a live, waiting for the camera.
+    /// A studio without a live.
     #[must_use]
-    pub fn new(scenes: SceneCollection, settings: Settings) -> Self {
-        let first = scenes.first().clone();
-        Self {
+    pub fn new(show: Show, settings: Settings) -> Self {
+        let mut studio = Self {
             settings,
-            scenes,
             on_air: OnAir::Ready,
-            chosen: first.clone(),
-            muted: false,
-            inputs: [Input::default(); INPUTS],
-            camera: None,
+            cameras: show.cameras().iter().map(CameraState::new).collect(),
+            outputs: show
+                .outputs()
+                .iter()
+                .map(|output| OutputState::new(output, &show))
+                .collect(),
+            values: show
+                .values()
+                .iter()
+                .map(|slot| slot.start.clone())
+                .collect(),
+            show,
             last_seen_us: 0,
             earlier_absence_us: 0,
-            shown: first,
-            fade: None,
+            moment: Moment {
+                number: 0,
+                cameras: Vec::new(),
+                outputs: Vec::new(),
+            },
             started_us: 0,
             next_number: 0,
             earlier_us: 0,
-        }
+            next_cue: 0,
+        };
+        studio.cut();
+        studio
     }
 
     /// The studio as it was before a crash or a reboot, `down_us` ago. A live goes on at once, on the
-    /// waiting scene until the camera is back, unless it has now been away for too long.
+    /// waiting scenes until the cameras are back, unless they have now been away for too long.
     #[must_use]
     pub fn resume(
-        scenes: SceneCollection,
+        show: Show,
         settings: Settings,
         saved: &SavedState,
         down_us: u64,
         now_us: u64,
     ) -> Self {
-        let mut studio = Self::new(scenes, settings);
+        let mut studio = Self::new(show, settings);
         studio.on_air = saved.on_air;
-        studio.muted = saved.muted;
-        studio.choose_or_private(&saved.chosen);
+        studio.restore(saved);
         studio.last_seen_us = now_us;
         studio.earlier_absence_us = saved.absent_us.saturating_add(down_us);
         if studio.is_long_gone(now_us) {
@@ -123,12 +118,25 @@ impl Studio {
     /// What to keep on disk now.
     #[must_use]
     pub fn saved_state(&self, now_us: u64) -> SavedState {
+        let outputs = self.show.outputs().iter().zip(&self.outputs);
+        let slots = self.show.values().iter();
         SavedState {
             on_air: self.on_air,
-            chosen: self.chosen.clone(),
-            muted: self.muted,
             live_us: self.live_us(now_us),
             absent_us: self.absent_us(now_us),
+            outputs: outputs
+                .map(|(output, state)| SavedOutput {
+                    output: output.id.clone(),
+                    chosen: state.chosen().cloned(),
+                    private: state.private,
+                    locked: state.locked,
+                    muted: state.muted,
+                })
+                .collect(),
+            values: slots
+                .map(|slot| slot.id.clone())
+                .zip(self.values.iter().cloned())
+                .collect(),
         }
     }
 
@@ -138,16 +146,10 @@ impl Studio {
         self.on_air
     }
 
-    /// The scene people chose, which comes back when the camera does.
+    /// The show in use.
     #[must_use]
-    pub const fn chosen(&self) -> &SceneId {
-        &self.chosen
-    }
-
-    /// The scenes in use.
-    #[must_use]
-    pub const fn scenes(&self) -> &SceneCollection {
-        &self.scenes
+    pub const fn show(&self) -> &Show {
+        &self.show
     }
 
     /// How long the live has lasted, restarts of the studio included; 0 without a live.
@@ -160,19 +162,36 @@ impl Studio {
         }
     }
 
-    /// The camera gave a picture, decoded, through `input`.
-    pub fn picture(&mut self, input: InputId, now_us: u64) {
+    /// What the value `id` is in a scene on air, or leaving.
+    #[must_use]
+    pub fn value_in<'a>(&'a self, shown: &'a Shown, id: &Id) -> Option<&'a Value> {
+        shown.details.get(id).or_else(|| self.value(id))
+    }
+
+    /// A camera gave a picture, decoded, through its way in `input`.
+    ///
+    /// # Errors
+    /// [`Refusal::UnknownInput`]
+    pub fn picture(&mut self, input: &Id, now_us: u64) -> Result<(), Refusal> {
+        let settings = &self.settings;
+        if !self
+            .cameras
+            .iter_mut()
+            .any(|camera| camera.picture(input, now_us, settings))
+        {
+            return Err(Refusal::UnknownInput(input.clone()));
+        }
         if self.on_air == OnAir::Stopped && self.is_long_gone(now_us) {
             self.on_air = OnAir::Ready;
         }
-        self.inputs[input.index()].picture(now_us, &self.settings);
         self.seen(now_us);
-        if self.on_air == OnAir::Ready {
+        if self.on_air == OnAir::Ready && self.show.live().starts_with_a_camera {
             self.start_new(now_us);
         }
+        Ok(())
     }
 
-    /// Somebody starts a live, the camera there or not. Nothing changes if one is on.
+    /// Somebody starts a live, the cameras there or not. Nothing changes if one is on.
     pub fn start(&mut self, now_us: u64) {
         if self.on_air != OnAir::Live {
             self.seen(now_us);
@@ -185,70 +204,91 @@ impl Studio {
         self.on_air = OnAir::Stopped;
     }
 
-    /// Somebody chooses a scene. While the camera is away, one that shows it waits for its return.
+    /// The show file changed. What people wanted stays: an output whose chosen scene is gone becomes
+    /// private. Values keep what they hold if they are still of the same kind. Cues end.
     ///
     /// # Errors
-    /// [`UnknownScene`]; nothing changes then.
-    pub fn choose(&mut self, scene: &SceneId) -> Result<(), UnknownScene> {
-        if self.scenes.get(scene).is_none() {
-            return Err(UnknownScene(scene.clone()));
+    /// [`Refusal::LiveNeedsSameOutputs`]
+    pub fn replace_show(&mut self, show: Show, now_us: u64) -> Result<(), Refusal> {
+        let shape = |output: &Output| (output.id.clone(), output.size);
+        let same_outputs = self
+            .show
+            .outputs()
+            .iter()
+            .map(shape)
+            .eq(show.outputs().iter().map(shape));
+        let same = same_outputs && self.show.picture_rate() == show.picture_rate();
+        if self.on_air == OnAir::Live && !same {
+            return Err(Refusal::LiveNeedsSameOutputs);
         }
-        self.chosen = scene.clone();
+        let saved = self.saved_state(now_us);
+        let mut cameras: Vec<_> = show.cameras().iter().map(CameraState::new).collect();
+        for camera in &mut cameras {
+            camera.remember(&self.cameras);
+            camera.begin(now_us, &self.settings);
+        }
+        self.cameras = cameras;
+        self.outputs = show
+            .outputs()
+            .iter()
+            .map(|output| OutputState::new(output, &show))
+            .collect();
+        self.values = show
+            .values()
+            .iter()
+            .map(|slot| slot.start.clone())
+            .collect();
+        self.show = show;
+        self.restore(&saved);
+        // No fade: the scene to leave may be gone, or be another one under the same name.
+        self.cut();
         Ok(())
     }
 
-    /// Somebody mutes the live, or gives its sound back.
-    pub const fn mute(&mut self, muted: bool) {
-        self.muted = muted;
-    }
-
-    /// The scene file changed. *Private* stays private, whichever scene that is now; a chosen scene that
-    /// is gone gives way to it.
-    pub fn replace_scenes(&mut self, scenes: SceneCollection) {
-        let was_private = self.chosen == *self.scenes.private();
-        self.scenes = scenes;
-        let chosen = if was_private {
-            self.scenes.private().clone()
-        } else {
-            self.chosen.clone()
-        };
-        self.choose_or_private(&chosen);
-        // No fade: the scene to leave may be gone, or be another one under the same name.
-        self.shown = self.wanted().clone();
-        self.fade = None;
-    }
-
-    /// When the next picture is due; `None` without a live.
+    /// When the next moment is due; `None` without a live.
     #[must_use]
     pub fn next_due_us(&self) -> Option<u64> {
-        (self.on_air == OnAir::Live).then(|| {
-            let seconds = self.next_number / PICTURES_PER_SECOND;
-            let pictures = self.next_number % PICTURES_PER_SECOND;
-            self.started_us
-                + seconds * MICROSECONDS_PER_SECOND
-                + pictures * MICROSECONDS_PER_SECOND / PICTURES_PER_SECOND
-        })
+        (self.on_air == OnAir::Live)
+            .then(|| self.started_us + self.show.picture_rate().time_us(self.next_number))
     }
 
-    /// The next picture to make, if it is due. To call until it answers `None`: a studio that was held
+    /// The next moment to make, if it is due. To call until it answers `None`: a studio that was held
     /// up makes the pictures it missed, so that their count always follows the clock.
-    pub fn next_moment(&mut self, now_us: u64) -> Option<Moment> {
+    pub fn next_moment(&mut self, now_us: u64) -> Option<&Moment> {
         let due_us = self.next_due_us().filter(|due_us| *due_us <= now_us)?;
         if self.is_long_gone(due_us) {
             self.on_air = OnAir::Ready;
             return None;
         }
-        self.follow_camera(due_us);
-        self.follow_scene();
-        let moment = Moment {
-            number: self.next_number,
-            scene: self.shown.clone(),
-            fade: self.fade.clone(),
-            camera: self.camera,
-            muted: self.muted,
-        };
+        let number = self.next_number;
+        for (camera, on) in self.cameras.iter_mut().zip(&mut self.moment.cameras) {
+            camera.follow(due_us, &self.settings);
+            if on.as_ref() != camera.on() {
+                *on = camera.on().cloned();
+            }
+        }
+        for output in &mut self.outputs {
+            let held = output.is_held();
+            output.cues.follow(due_us, number, held);
+        }
+        let steps = self.show.picture_rate().pictures_in(self.settings.fade_us);
+        for index in 0..self.outputs.len() {
+            let Some((wanted, muted)) = self.wanted(index) else {
+                continue;
+            };
+            if let Some(output) = self.moment.outputs.get_mut(index) {
+                output.follow(wanted, number, steps, muted);
+            }
+        }
+        self.moment.number = number;
         self.next_number += 1;
-        Some(moment)
+        Some(&self.moment)
+    }
+
+    /// The place of the value `id`, and what is said of it in the show.
+    pub(super) fn slot(&self, id: &Id) -> Option<(usize, &ValueSlot)> {
+        let mut slots = self.show.values().iter().enumerate();
+        slots.find(|(_, slot)| slot.id == *id)
     }
 
     const fn seen(&mut self, now_us: u64) {
@@ -262,22 +302,32 @@ impl Studio {
             .saturating_add(self.earlier_absence_us)
     }
 
-    const fn is_long_gone(&self, now_us: u64) -> bool {
-        self.absent_us(now_us) >= self.settings.long_absence_us
+    fn is_long_gone(&self, now_us: u64) -> bool {
+        self.show
+            .live()
+            .ends_without_camera_us
+            .is_some_and(|most_us| self.absent_us(now_us) >= most_us)
     }
 
-    fn choose_or_private(&mut self, scene: &SceneId) {
-        let known = self.scenes.get(scene).is_some();
-        self.chosen = if known { scene } else { self.scenes.private() }.clone();
-    }
-
-    /// A live that is not the rest of another one. It begins with the first scene and its sound, except
-    /// that *Private* stays until somebody leaves it.
-    fn start_new(&mut self, now_us: u64) {
-        if self.chosen != *self.scenes.private() {
-            self.chosen = self.scenes.first().clone();
+    fn restore(&mut self, saved: &SavedState) {
+        for (output, state) in self.show.outputs().iter().zip(&mut self.outputs) {
+            if let Some(saved) = saved.outputs.iter().find(|one| one.output == output.id) {
+                state.restore(saved, &self.show);
+            }
         }
-        self.muted = false;
+        for (slot, value) in self.show.values().iter().zip(&mut self.values) {
+            let held = saved.values.iter().find(|(id, _)| *id == slot.id);
+            if let Some((_, held)) = held.filter(|(_, held)| held.kind() == value.kind()) {
+                *value = held.clone();
+            }
+        }
+    }
+
+    /// A live that is not the rest of another one.
+    fn start_new(&mut self, now_us: u64) {
+        for output in &mut self.outputs {
+            output.start_new();
+        }
         self.earlier_us = 0;
         self.begin(now_us);
     }
@@ -286,56 +336,41 @@ impl Studio {
         self.on_air = OnAir::Live;
         self.started_us = now_us;
         self.next_number = 0;
-        // At the start of a live there is no scene to blink from: no need to wait for a steady camera.
-        self.camera = self.flowing(now_us);
-        self.shown = self.wanted().clone();
-        self.fade = None;
+        for camera in &mut self.cameras {
+            camera.begin(now_us, &self.settings);
+        }
+        self.cut();
     }
 
-    fn flowing(&self, now_us: u64) -> Option<InputId> {
-        InputId::ALL
-            .into_iter()
-            .find(|input| self.inputs[input.index()].is_flowing(now_us, &self.settings))
+    /// Every output shows what it should at the next moment, without a fade.
+    fn cut(&mut self) {
+        self.moment.cameras = self
+            .cameras
+            .iter()
+            .map(|camera| camera.on().cloned())
+            .collect();
+        self.moment.outputs = (0..self.outputs.len())
+            .filter_map(|index| self.wanted(index))
+            .map(|(wanted, muted)| wanted.into_moment(self.next_number, muted))
+            .collect();
     }
 
-    fn follow_camera(&mut self, now_us: u64) {
-        self.camera = match self.camera {
-            Some(input) if self.inputs[input.index()].is_flowing(now_us, &self.settings) => {
-                Some(input)
-            }
-            Some(_) => self.flowing(now_us),
-            None => InputId::ALL
-                .into_iter()
-                .find(|input| self.inputs[input.index()].is_steady(now_us, &self.settings)),
+    /// What the output at `index` should show now, and whether it is muted.
+    fn wanted(&self, index: usize) -> Option<(Wanted, bool)> {
+        let output = self.outputs.get(index)?;
+        let shown = match output.scenes {
+            SceneChoice::Own { .. } => output,
+            SceneChoice::SameAs(other) => self.outputs.get(other)?,
         };
-    }
-
-    /// The scene to show now.
-    fn wanted(&self) -> &SceneId {
-        if self.camera.is_none() && self.scenes.shows_camera(&self.chosen) {
-            self.scenes.waiting()
-        } else {
-            &self.chosen
-        }
-    }
-
-    fn follow_scene(&mut self) {
-        let wanted = self.wanted().clone();
-        if wanted != self.shown {
-            // *Private* hides at once: a fade would show what it is there to hide.
-            let steps = self.settings.fade_pictures;
-            let fades = steps > 1 && wanted != *self.scenes.private();
-            let from = core::mem::replace(&mut self.shown, wanted);
-            self.fade = fades.then_some(Fade {
-                from,
-                step: 1,
-                steps,
-            });
-            return;
-        }
-        self.fade = self.fade.take().and_then(|fade| {
-            let step = fade.step + 1;
-            (step < fade.steps).then_some(Fade { step, ..fade })
-        });
+        let hidden = output.private || shown.private;
+        let has_cameras = |scene: &Id| {
+            let mut needed = self.show.cameras_shown(scene).iter();
+            needed.all(|camera| {
+                self.cameras
+                    .get(*camera)
+                    .is_some_and(|one| one.on().is_some())
+            })
+        };
+        Some((shown.wanted(hidden, has_cameras)?, output.muted))
     }
 }

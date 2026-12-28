@@ -1,0 +1,558 @@
+{
+	"version": 1,
+	"picturesPerSecond": 30,
+	"live": {
+		"startsWithACamera": true,
+		"endsAfterSecondsWithoutCamera": 900
+	},
+	"cameras": [
+		{
+			"id": "main",
+			"name": "Main camera",
+			"inputs": ["main-a", "main-b"]
+		},
+		{
+			"id": "side",
+			"name": "Side camera",
+			"inputs": ["side-a"]
+		}
+	],
+	"values": [
+		{
+			"id": "count",
+			"name": "Count",
+			"kind": "number",
+			"start": -1.5
+		},
+		{
+			"id": "label",
+			"name": "Label",
+			"kind": "text",
+			"start": "Hello \"from\" the\nroad \\ é 🚲"
+		},
+		{
+			"id": "photo",
+			"name": "Photo",
+			"kind": "file",
+			"start": null
+		},
+		{
+			"id": "jingle",
+			"name": "Jingle",
+			"kind": "file",
+			"start": "default.flac"
+		},
+		{
+			"id": "who",
+			"name": "Who",
+			"kind": "text",
+			"start": ""
+		}
+	],
+	"lists": [
+		{
+			"id": "people",
+			"name": "People",
+			"entries": [
+				{
+					"id": "a",
+					"name": "First",
+					"values": {
+						"label": "Ada",
+						"photo": "ada.png",
+						"jingle": "ada.flac",
+						"count": 7
+					}
+				},
+				{
+					"id": "b",
+					"name": "Second",
+					"values": {
+						"label": "Bo"
+					}
+				}
+			]
+		}
+	],
+	"scenes": [
+		{
+			"id": "camera",
+			"name": "Caméra",
+			"width": 1920,
+			"height": 1080,
+			"layers": [
+				{
+					"name": "Camera",
+					"source": {
+						"kind": "camera",
+						"camera": "main"
+					},
+					"placement": {
+						"x": 0,
+						"y": 0,
+						"width": 1920,
+						"height": 1080,
+						"rotationDegrees": 0,
+						"crop": {
+							"left": 0,
+							"top": 0,
+							"right": 0,
+							"bottom": 0
+						}
+					},
+					"visible": true,
+					"opacity": 1,
+					"volume": 1
+				}
+			],
+			"music": null
+		},
+		{
+			"id": "camera-info",
+			"name": "Camera + info",
+			"width": 1920,
+			"height": 1080,
+			"layers": [
+				{
+					"name": "Camera",
+					"source": {
+						"kind": "camera",
+						"camera": "main"
+					},
+					"placement": {
+						"x": 0,
+						"y": 0,
+						"width": 1920,
+						"height": 1080,
+						"rotationDegrees": 0,
+						"crop": {
+							"left": 12,
+							"top": 8,
+							"right": 12.5,
+							"bottom": 8
+						}
+					},
+					"visible": true,
+					"opacity": 1,
+					"volume": 0.8
+				},
+				{
+					"name": "Logo",
+					"source": {
+						"kind": "picture",
+						"file": "logo.png"
+					},
+					"placement": {
+						"x": 1600,
+						"y": 40,
+						"width": 280,
+						"height": 120,
+						"rotationDegrees": 0,
+						"crop": {
+							"left": 0,
+							"top": 0,
+							"right": 0,
+							"bottom": 0
+						}
+					},
+					"visible": true,
+					"opacity": 0.75,
+					"volume": 1
+				},
+				{
+					"name": "Photo",
+					"source": {
+						"kind": "valuePicture",
+						"value": "photo"
+					},
+					"placement": {
+						"x": 40,
+						"y": 800,
+						"width": 120,
+						"height": 120,
+						"rotationDegrees": 0,
+						"crop": {
+							"left": 0,
+							"top": 0,
+							"right": 0,
+							"bottom": 0
+						}
+					},
+					"visible": true,
+					"opacity": 1,
+					"volume": 1
+				},
+				{
+					"name": "Count",
+					"source": {
+						"kind": "value",
+						"value": "count",
+						"before": "Total: ",
+						"after": " pts",
+						"decimals": 1,
+						"size": 48.5,
+						"color": "#ffcc00"
+					},
+					"placement": {
+						"x": 920,
+						"y": 960,
+						"width": 400,
+						"height": 80,
+						"rotationDegrees": 0,
+						"crop": {
+							"left": 0,
+							"top": 0,
+							"right": 0,
+							"bottom": 0
+						}
+					},
+					"visible": true,
+					"opacity": 1,
+					"volume": 1
+				},
+				{
+					"name": "Sentence",
+					"source": {
+						"kind": "text",
+						"text": "Hello \"from\" the\nroad \\ é 🚲",
+						"size": 36,
+						"color": "#0a0b0c"
+					},
+					"placement": {
+						"x": -20,
+						"y": 20,
+						"width": 900,
+						"height": 60,
+						"rotationDegrees": -7.5,
+						"crop": {
+							"left": 0,
+							"top": 0,
+							"right": 0,
+							"bottom": 0
+						}
+					},
+					"visible": false,
+					"opacity": 1,
+					"volume": 1
+				}
+			],
+			"music": null
+		},
+		{
+			"id": "two-at-once",
+			"name": "Two at once",
+			"width": 1920,
+			"height": 1080,
+			"layers": [
+				{
+					"name": "Behind",
+					"source": {
+						"kind": "color",
+						"color": "#102030"
+					},
+					"placement": {
+						"x": 0,
+						"y": 0,
+						"width": 1920,
+						"height": 1080,
+						"rotationDegrees": 0,
+						"crop": {
+							"left": 0,
+							"top": 0,
+							"right": 0,
+							"bottom": 0
+						}
+					},
+					"visible": true,
+					"opacity": 1,
+					"volume": 1
+				},
+				{
+					"name": "Side",
+					"source": {
+						"kind": "camera",
+						"camera": "side"
+					},
+					"placement": {
+						"x": 0,
+						"y": 0,
+						"width": 480,
+						"height": 270,
+						"rotationDegrees": 0,
+						"crop": {
+							"left": 0,
+							"top": 0,
+							"right": 0,
+							"bottom": 0
+						}
+					},
+					"visible": true,
+					"opacity": 1,
+					"volume": 1
+				},
+				{
+					"name": "Camera + info",
+					"source": {
+						"kind": "scene",
+						"scene": "camera-info"
+					},
+					"placement": {
+						"x": 480,
+						"y": 270,
+						"width": 960,
+						"height": 540,
+						"rotationDegrees": 0,
+						"crop": {
+							"left": 0,
+							"top": 0,
+							"right": 0,
+							"bottom": 0
+						}
+					},
+					"visible": true,
+					"opacity": 1,
+					"volume": 1
+				}
+			],
+			"music": null
+		},
+		{
+			"id": "back-soon",
+			"name": "Back soon",
+			"width": 1920,
+			"height": 1080,
+			"layers": [
+				{
+					"name": "Loop",
+					"source": {
+						"kind": "video",
+						"file": "road.mp4"
+					},
+					"placement": {
+						"x": 0,
+						"y": 0,
+						"width": 1920,
+						"height": 1080,
+						"rotationDegrees": 0,
+						"crop": {
+							"left": 0,
+							"top": 0,
+							"right": 0,
+							"bottom": 0
+						}
+					},
+					"visible": true,
+					"opacity": 1,
+					"volume": 0
+				}
+			],
+			"music": {
+				"file": "waiting.flac",
+				"volume": 0.5
+			}
+		},
+		{
+			"id": "private",
+			"name": "Private",
+			"width": 1920,
+			"height": 1080,
+			"layers": [
+				{
+					"name": "Black",
+					"source": {
+						"kind": "color",
+						"color": "#000000"
+					},
+					"placement": {
+						"x": 0,
+						"y": 0,
+						"width": 1920,
+						"height": 1080,
+						"rotationDegrees": 0,
+						"crop": {
+							"left": 0,
+							"top": 0,
+							"right": 0,
+							"bottom": 0
+						}
+					},
+					"visible": true,
+					"opacity": 1,
+					"volume": 1
+				}
+			],
+			"music": null
+		},
+		{
+			"id": "card",
+			"name": "Card",
+			"width": 640,
+			"height": 360,
+			"layers": [
+				{
+					"name": "Name",
+					"source": {
+						"kind": "value",
+						"value": "label",
+						"before": "",
+						"after": "",
+						"decimals": 0,
+						"size": 96,
+						"color": "#ffffff"
+					},
+					"placement": {
+						"x": 40,
+						"y": 40,
+						"width": 560,
+						"height": 280,
+						"rotationDegrees": 0,
+						"crop": {
+							"left": 0,
+							"top": 0,
+							"right": 0,
+							"bottom": 0
+						}
+					},
+					"visible": true,
+					"opacity": 1,
+					"volume": 1
+				}
+			],
+			"music": null
+		}
+	],
+	"outputs": [
+		{
+			"id": "stream",
+			"name": "Stream",
+			"width": 1920,
+			"height": 1080,
+			"volume": 1,
+			"scenes": {
+				"kind": "own",
+				"first": "camera",
+				"waiting": "back-soon",
+				"private": "private"
+			}
+		},
+		{
+			"id": "wall",
+			"name": "Wall",
+			"width": 1280,
+			"height": 720,
+			"volume": 0,
+			"scenes": {
+				"kind": "own",
+				"first": "card",
+				"waiting": "back-soon",
+				"private": "private"
+			}
+		},
+		{
+			"id": "hall",
+			"name": "Hall",
+			"width": 640,
+			"height": 360,
+			"volume": 0.25,
+			"scenes": {
+				"kind": "sameAs",
+				"output": "stream"
+			}
+		}
+	],
+	"events": [
+		{
+			"id": "hello",
+			"name": "Hello",
+			"details": [
+				{
+					"value": "who",
+					"list": "people"
+				}
+			]
+		},
+		{
+			"id": "rename",
+			"name": "Rename",
+			"details": [
+				{
+					"value": "label",
+					"list": null
+				}
+			]
+		}
+	],
+	"cues": [
+		{
+			"id": "hello-everywhere",
+			"name": "Hello, everywhere",
+			"event": "hello",
+			"priority": 10,
+			"lastsSeconds": 2.5,
+			"tooLateAfterSeconds": 20,
+			"changes": [
+				{
+					"kind": "add",
+					"value": "count",
+					"number": 1
+				},
+				{
+					"kind": "set",
+					"value": "photo",
+					"to": null
+				}
+			],
+			"views": [
+				{
+					"output": "stream",
+					"scene": "camera-info",
+					"sound": {
+						"value": "jingle",
+						"file": "hello.flac",
+						"volume": 0.9
+					}
+				},
+				{
+					"output": "wall",
+					"scene": "card",
+					"sound": null
+				}
+			]
+		},
+		{
+			"id": "music-only",
+			"name": "A sound alone",
+			"event": "hello",
+			"priority": 0,
+			"lastsSeconds": 1,
+			"tooLateAfterSeconds": 0.5,
+			"changes": [],
+			"views": [
+				{
+					"output": "wall",
+					"scene": null,
+					"sound": {
+						"value": null,
+						"file": "soft.flac",
+						"volume": 0.5
+					}
+				}
+			]
+		},
+		{
+			"id": "rename",
+			"name": "Rename",
+			"event": "rename",
+			"priority": 0,
+			"lastsSeconds": 0.1,
+			"tooLateAfterSeconds": 0.1,
+			"changes": [
+				{
+					"kind": "keep",
+					"value": "label"
+				}
+			],
+			"views": []
+		}
+	]
+}

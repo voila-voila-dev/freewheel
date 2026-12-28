@@ -2,7 +2,7 @@
 
 Our own live studio, in Rust: scenes, sound, encoding and sending to the platforms, without a screen and without ffmpeg. It runs on a server or on a computer, and is controlled from anywhere.
 
-Validated by Emilien on 2026-12-28. Version 1 is [M2](plans/m2.md), under way: `crates/studio` decides what is on air, but draws and sends nothing yet.
+Validated by Emilien on 2026-12-28. Version 1 is [M2](plans/m2.md), under way: `crates/studio` decides what each output shows, but draws and sends nothing yet.
 
 ## The idea
 
@@ -40,6 +40,8 @@ Asked by Emilien on 2026-12-28: the same studio for a live from a bike, a footba
 
 A **show** is one file with all of that: scenes, values, events, cues. Changing job is changing show, never the engine. "Goal" and "km/h" are words of a show; none is in the studio's code.
 
+Two example shows are played by the engine's tests: [a match](https://github.com/voila-voila-dev/freewheel/blob/main/packages/domain/fixtures/show-match.json) and [a podcast](https://github.com/voila-voila-dev/freewheel/blob/main/packages/domain/fixtures/show-podcast.json).
+
 ### A goal by number 10
 
 1. The event comes in: `goal`, with `player: 10`.
@@ -73,6 +75,10 @@ Several hands on the controls, some of them automatic. For each output, always i
 2. **A person**: a scene locked by hand stays; cues and automatic switching wait.
 3. **A cue**, for as long as it lasts. One at a time: the most important, then the oldest. A cue that waited too long is dropped: a goal shown two minutes late is worse than none.
 4. **Automatic switching** between cameras.
+
+A person **choosing** a scene ends the cue under way on that output; **holding** it (the lock) also makes the next ones wait. Choosing a scene while the output is private only prepares it: leaving *Private* is always a gesture of its own.
+
+What an event says (the player, their photo) holds only in the scene of its cue, so two goals in a row never mix. What a cue changes for good (the score) changes at the event, even if its scene is late, dropped or hidden.
 
 The waiting scene replaces whatever needs a camera that is not there. Everything set off is kept with its time and its author, person or program: after a match, that list is where to find the highlights.
 

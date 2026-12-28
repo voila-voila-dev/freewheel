@@ -1,23 +1,20 @@
 //! What a layer shows.
 
-use super::{Color, SceneId};
+use super::{Color, MediaFile};
+use crate::Id;
 use crate::json::{Fields, Json, JsonError};
 
 /// What a layer shows.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Source {
-    /// The live picture, from whichever way in is on air.
-    Camera,
+    /// A camera's live picture and sound, from whichever way in it is on.
+    Camera(Id),
     /// A still picture, from a file.
-    Picture {
-        /// Its name in the studio's media folder.
-        file: String,
-    },
+    Picture(MediaFile),
+    /// The still picture whose file a value names; nothing while it names none.
+    ValuePicture(Id),
     /// A video, played again from its start when it ends.
-    Video {
-        /// Its name in the studio's media folder.
-        file: String,
-    },
+    Video(MediaFile),
     /// A text.
     Text {
         /// What it says.
@@ -25,54 +22,55 @@ pub enum Source {
         /// How it looks.
         lettering: Lettering,
     },
-    /// Live data, kept up to date.
-    Info {
-        /// Which.
-        info: Info,
+    /// A value of the show, kept up to date.
+    Value {
+        /// Which, and how it is written.
+        value: ValueText,
         /// How it looks.
         lettering: Lettering,
     },
     /// One colour.
     Color(Color),
     /// Another scene, as one layer.
-    Scene(SceneId),
+    Scene(Id),
 }
 
-/// Live data a layer can show.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Info {
-    /// How long the live has lasted.
-    Time,
-    /// Distance covered.
-    Distance,
-    /// Current speed.
-    Speed,
+/// How a value is written.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ValueText {
+    /// The value.
+    pub value: Id,
+    /// Written before it.
+    pub before: String,
+    /// Written after it: a unit, for instance.
+    pub after: String,
+    /// Digits after a number's decimal point, 0 to [`MOST_DECIMALS`](Self::MOST_DECIMALS).
+    pub decimals: u32,
 }
 
 /// How a text looks.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Lettering {
-    /// Height of the letters, in pixels of the canvas.
+    /// Height of the letters, in pixels of the scene.
     pub size: f64,
     /// Their colour.
     pub color: Color,
 }
 
 const LARGEST_LETTERS: f64 = 1024.0;
-const LONGEST_TEXT_BYTES: usize = 4096;
+pub(crate) const LONGEST_TEXT_BYTES: usize = 4096;
 
-impl Info {
-    const ALL: [(&'static str, Self); 3] = [
-        ("time", Self::Time),
-        ("distance", Self::Distance),
-        ("speed", Self::Speed),
-    ];
+impl ValueText {
+    /// The largest [`decimals`](Self::decimals).
+    pub const MOST_DECIMALS: u32 = 3;
 
-    fn name(self) -> &'static str {
-        Self::ALL
-            .iter()
-            .find(|(_, info)| *info == self)
-            .map_or("", |(name, _)| name)
+    fn read(fields: &mut Fields) -> Result<Self, JsonError> {
+        Ok(Self {
+            value: Id::read(fields, "value")?,
+            before: read_text(fields, "before")?,
+            after: read_text(fields, "after")?,
+            decimals: fields.whole("decimals", 0, Self::MOST_DECIMALS)?,
+        })
     }
 }
 
@@ -83,6 +81,13 @@ impl Lettering {
             color: read_color(fields)?,
         })
     }
+
+    fn to_json(self) -> [(&'static str, Json); 2] {
+        [
+            ("size", Json::Number(self.size)),
+            ("color", Json::Text(self.color.to_string())),
+        ]
+    }
 }
 
 fn read_color(fields: &mut Fields) -> Result<Color, JsonError> {
@@ -90,69 +95,36 @@ fn read_color(fields: &mut Fields) -> Result<Color, JsonError> {
     Color::parse(&text).ok_or_else(|| fields.error("color", "must be written #rrggbb"))
 }
 
-/// The name of a file in the media folder: never a path, which could lead out of it.
-pub(super) fn read_file(fields: &mut Fields) -> Result<String, JsonError> {
-    let file = fields.text("file")?;
-    let plain = !file.is_empty()
-        && !file.starts_with('.')
-        && !file.contains(['/', '\\'])
-        && !file.contains(char::is_control);
-    if plain {
-        Ok(file)
-    } else {
-        Err(fields.error("file", "must be the name of a file in the media folder"))
-    }
-}
-
-pub(super) fn read_scene_id(fields: &mut Fields, name: &str) -> Result<SceneId, JsonError> {
+fn read_text(fields: &mut Fields, name: &str) -> Result<String, JsonError> {
     let text = fields.text(name)?;
-    SceneId::new(&text).ok_or_else(|| {
-        fields.error(
-            name,
-            "must be 1 to 64 lower-case letters, digits and dashes",
-        )
-    })
+    if text.len() > LONGEST_TEXT_BYTES {
+        return Err(fields.error(name, "is too long"));
+    }
+    Ok(text)
 }
 
 impl Source {
     pub(super) fn read(mut fields: Fields) -> Result<Self, JsonError> {
         let kind = fields.text("kind")?;
         let source = match kind.as_str() {
-            "camera" => Self::Camera,
-            "picture" => Self::Picture {
-                file: read_file(&mut fields)?,
+            "camera" => Self::Camera(Id::read(&mut fields, "camera")?),
+            "picture" => Self::Picture(MediaFile::read(&mut fields)?),
+            "valuePicture" => Self::ValuePicture(Id::read(&mut fields, "value")?),
+            "video" => Self::Video(MediaFile::read(&mut fields)?),
+            "text" => Self::Text {
+                text: read_text(&mut fields, "text")?,
+                lettering: Lettering::read(&mut fields)?,
             },
-            "video" => Self::Video {
-                file: read_file(&mut fields)?,
+            "value" => Self::Value {
+                value: ValueText::read(&mut fields)?,
+                lettering: Lettering::read(&mut fields)?,
             },
-            "text" => {
-                let text = fields.text("text")?;
-                if text.len() > LONGEST_TEXT_BYTES {
-                    return Err(fields.error("text", "is too long"));
-                }
-                Self::Text {
-                    text,
-                    lettering: Lettering::read(&mut fields)?,
-                }
-            }
-            "info" => {
-                let name = fields.text("info")?;
-                let info = Info::ALL
-                    .iter()
-                    .find(|(known, _)| *known == name)
-                    .map(|(_, info)| *info)
-                    .ok_or_else(|| fields.error("info", "must be time, distance or speed"))?;
-                Self::Info {
-                    info,
-                    lettering: Lettering::read(&mut fields)?,
-                }
-            }
             "color" => Self::Color(read_color(&mut fields)?),
-            "scene" => Self::Scene(read_scene_id(&mut fields, "scene")?),
+            "scene" => Self::Scene(Id::read(&mut fields, "scene")?),
             _ => {
                 return Err(fields.error(
                     "kind",
-                    "must be camera, picture, video, text, info, color or scene",
+                    "must be camera, picture, valuePicture, video, text, value, color or scene",
                 ));
             }
         };
@@ -161,25 +133,37 @@ impl Source {
     }
 
     pub(super) fn to_json(&self) -> Json {
-        let lettered = |kind: &str, (name, value): (&str, &str), lettering: &Lettering| {
-            Json::object([
-                ("kind", Json::text(kind)),
-                (name, Json::text(value)),
-                ("size", Json::Number(lettering.size)),
-                ("color", Json::Text(lettering.color.to_string())),
-            ])
-        };
-        let one = |kind: &str, name: &str, value: String| {
-            Json::object([("kind", Json::text(kind)), (name, Json::Text(value))])
+        let one = |kind: &str, name: &str, value: &str| {
+            Json::object([("kind", Json::text(kind)), (name, Json::text(value))])
         };
         match self {
-            Self::Camera => Json::object([("kind", Json::text("camera"))]),
-            Self::Picture { file } => one("picture", "file", file.clone()),
-            Self::Video { file } => one("video", "file", file.clone()),
-            Self::Text { text, lettering } => lettered("text", ("text", text), lettering),
-            Self::Info { info, lettering } => lettered("info", ("info", info.name()), lettering),
-            Self::Color(color) => one("color", "color", color.to_string()),
-            Self::Scene(scene) => one("scene", "scene", scene.to_string()),
+            Self::Camera(camera) => one("camera", "camera", camera.as_str()),
+            Self::Picture(file) => one("picture", "file", file.as_str()),
+            Self::ValuePicture(value) => one("valuePicture", "value", value.as_str()),
+            Self::Video(file) => one("video", "file", file.as_str()),
+            Self::Text { text, lettering } => {
+                let [size, color] = lettering.to_json();
+                Json::object([
+                    ("kind", Json::text("text")),
+                    ("text", Json::text(text)),
+                    size,
+                    color,
+                ])
+            }
+            Self::Value { value, lettering } => {
+                let [size, color] = lettering.to_json();
+                Json::object([
+                    ("kind", Json::text("value")),
+                    ("value", Json::text(value.value.as_str())),
+                    ("before", Json::text(&value.before)),
+                    ("after", Json::text(&value.after)),
+                    ("decimals", Json::Number(f64::from(value.decimals))),
+                    size,
+                    color,
+                ])
+            }
+            Self::Color(color) => one("color", "color", &color.to_string()),
+            Self::Scene(scene) => one("scene", "scene", scene.as_str()),
         }
     }
 }

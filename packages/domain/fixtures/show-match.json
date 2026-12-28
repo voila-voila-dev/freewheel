@@ -1,0 +1,964 @@
+{
+	"version": 1,
+	"picturesPerSecond": 50,
+	"live": {
+		"startsWithACamera": false,
+		"endsAfterSecondsWithoutCamera": null
+	},
+	"cameras": [
+		{
+			"id": "wide",
+			"name": "Wide",
+			"inputs": ["wide"]
+		},
+		{
+			"id": "close",
+			"name": "Close",
+			"inputs": ["close"]
+		},
+		{
+			"id": "bench",
+			"name": "Bench",
+			"inputs": ["bench"]
+		}
+	],
+	"values": [
+		{
+			"id": "home-score",
+			"name": "Home",
+			"kind": "number",
+			"start": 0
+		},
+		{
+			"id": "away-score",
+			"name": "Away",
+			"kind": "number",
+			"start": 0
+		},
+		{
+			"id": "minute",
+			"name": "Minute",
+			"kind": "number",
+			"start": 0
+		},
+		{
+			"id": "player",
+			"name": "Player",
+			"kind": "text",
+			"start": ""
+		},
+		{
+			"id": "player-name",
+			"name": "Player's name",
+			"kind": "text",
+			"start": ""
+		},
+		{
+			"id": "player-photo",
+			"name": "Player's photo",
+			"kind": "file",
+			"start": null
+		},
+		{
+			"id": "player-sound",
+			"name": "Player's sound",
+			"kind": "file",
+			"start": null
+		}
+	],
+	"lists": [
+		{
+			"id": "players",
+			"name": "Players",
+			"entries": [
+				{
+					"id": "7",
+					"name": "7 · Sam Martin",
+					"values": {
+						"player-name": "Sam Martin",
+						"player-photo": "player-7.png"
+					}
+				},
+				{
+					"id": "10",
+					"name": "10 · Alex Durand",
+					"values": {
+						"player-name": "Alex Durand",
+						"player-photo": "player-10.png",
+						"player-sound": "player-10.flac"
+					}
+				}
+			]
+		}
+	],
+	"scenes": [
+		{
+			"id": "wide",
+			"name": "Wide",
+			"width": 1920,
+			"height": 1080,
+			"layers": [
+				{
+					"name": "Wide",
+					"source": {
+						"kind": "camera",
+						"camera": "wide"
+					},
+					"placement": {
+						"x": 0,
+						"y": 0,
+						"width": 1920,
+						"height": 1080,
+						"rotationDegrees": 0,
+						"crop": {
+							"left": 0,
+							"top": 0,
+							"right": 0,
+							"bottom": 0
+						}
+					},
+					"visible": true,
+					"opacity": 1,
+					"volume": 1
+				},
+				{
+					"name": "Home",
+					"source": {
+						"kind": "value",
+						"value": "home-score",
+						"before": "",
+						"after": " –",
+						"decimals": 0,
+						"size": 72,
+						"color": "#ffffff"
+					},
+					"placement": {
+						"x": 80,
+						"y": 40,
+						"width": 200,
+						"height": 100,
+						"rotationDegrees": 0,
+						"crop": {
+							"left": 0,
+							"top": 0,
+							"right": 0,
+							"bottom": 0
+						}
+					},
+					"visible": true,
+					"opacity": 1,
+					"volume": 1
+				},
+				{
+					"name": "Away",
+					"source": {
+						"kind": "value",
+						"value": "away-score",
+						"before": "",
+						"after": "",
+						"decimals": 0,
+						"size": 72,
+						"color": "#ffffff"
+					},
+					"placement": {
+						"x": 290,
+						"y": 40,
+						"width": 200,
+						"height": 100,
+						"rotationDegrees": 0,
+						"crop": {
+							"left": 0,
+							"top": 0,
+							"right": 0,
+							"bottom": 0
+						}
+					},
+					"visible": true,
+					"opacity": 1,
+					"volume": 1
+				},
+				{
+					"name": "Minute",
+					"source": {
+						"kind": "value",
+						"value": "minute",
+						"before": "",
+						"after": "'",
+						"decimals": 0,
+						"size": 48,
+						"color": "#ffffff"
+					},
+					"placement": {
+						"x": 500,
+						"y": 40,
+						"width": 160,
+						"height": 100,
+						"rotationDegrees": 0,
+						"crop": {
+							"left": 0,
+							"top": 0,
+							"right": 0,
+							"bottom": 0
+						}
+					},
+					"visible": true,
+					"opacity": 1,
+					"volume": 1
+				}
+			],
+			"music": null
+		},
+		{
+			"id": "close",
+			"name": "Close",
+			"width": 1920,
+			"height": 1080,
+			"layers": [
+				{
+					"name": "Close",
+					"source": {
+						"kind": "camera",
+						"camera": "close"
+					},
+					"placement": {
+						"x": 0,
+						"y": 0,
+						"width": 1920,
+						"height": 1080,
+						"rotationDegrees": 0,
+						"crop": {
+							"left": 0,
+							"top": 0,
+							"right": 0,
+							"bottom": 0
+						}
+					},
+					"visible": true,
+					"opacity": 1,
+					"volume": 1
+				},
+				{
+					"name": "Home",
+					"source": {
+						"kind": "value",
+						"value": "home-score",
+						"before": "",
+						"after": " –",
+						"decimals": 0,
+						"size": 72,
+						"color": "#ffffff"
+					},
+					"placement": {
+						"x": 80,
+						"y": 40,
+						"width": 200,
+						"height": 100,
+						"rotationDegrees": 0,
+						"crop": {
+							"left": 0,
+							"top": 0,
+							"right": 0,
+							"bottom": 0
+						}
+					},
+					"visible": true,
+					"opacity": 1,
+					"volume": 1
+				},
+				{
+					"name": "Away",
+					"source": {
+						"kind": "value",
+						"value": "away-score",
+						"before": "",
+						"after": "",
+						"decimals": 0,
+						"size": 72,
+						"color": "#ffffff"
+					},
+					"placement": {
+						"x": 290,
+						"y": 40,
+						"width": 200,
+						"height": 100,
+						"rotationDegrees": 0,
+						"crop": {
+							"left": 0,
+							"top": 0,
+							"right": 0,
+							"bottom": 0
+						}
+					},
+					"visible": true,
+					"opacity": 1,
+					"volume": 1
+				},
+				{
+					"name": "Minute",
+					"source": {
+						"kind": "value",
+						"value": "minute",
+						"before": "",
+						"after": "'",
+						"decimals": 0,
+						"size": 48,
+						"color": "#ffffff"
+					},
+					"placement": {
+						"x": 500,
+						"y": 40,
+						"width": 160,
+						"height": 100,
+						"rotationDegrees": 0,
+						"crop": {
+							"left": 0,
+							"top": 0,
+							"right": 0,
+							"bottom": 0
+						}
+					},
+					"visible": true,
+					"opacity": 1,
+					"volume": 1
+				}
+			],
+			"music": null
+		},
+		{
+			"id": "goal",
+			"name": "Goal",
+			"width": 1920,
+			"height": 1080,
+			"layers": [
+				{
+					"name": "Close",
+					"source": {
+						"kind": "camera",
+						"camera": "close"
+					},
+					"placement": {
+						"x": 0,
+						"y": 0,
+						"width": 1920,
+						"height": 1080,
+						"rotationDegrees": 0,
+						"crop": {
+							"left": 0,
+							"top": 0,
+							"right": 0,
+							"bottom": 0
+						}
+					},
+					"visible": true,
+					"opacity": 1,
+					"volume": 1
+				},
+				{
+					"name": "Band",
+					"source": {
+						"kind": "color",
+						"color": "#0b3d91"
+					},
+					"placement": {
+						"x": 0,
+						"y": 860,
+						"width": 1920,
+						"height": 220,
+						"rotationDegrees": 0,
+						"crop": {
+							"left": 0,
+							"top": 0,
+							"right": 0,
+							"bottom": 0
+						}
+					},
+					"visible": true,
+					"opacity": 0.9,
+					"volume": 1
+				},
+				{
+					"name": "Name",
+					"source": {
+						"kind": "value",
+						"value": "player-name",
+						"before": "GOAL! ",
+						"after": "",
+						"decimals": 0,
+						"size": 96,
+						"color": "#ffffff"
+					},
+					"placement": {
+						"x": 320,
+						"y": 890,
+						"width": 1500,
+						"height": 160,
+						"rotationDegrees": 0,
+						"crop": {
+							"left": 0,
+							"top": 0,
+							"right": 0,
+							"bottom": 0
+						}
+					},
+					"visible": true,
+					"opacity": 1,
+					"volume": 1
+				},
+				{
+					"name": "Photo",
+					"source": {
+						"kind": "valuePicture",
+						"value": "player-photo"
+					},
+					"placement": {
+						"x": 60,
+						"y": 820,
+						"width": 220,
+						"height": 220,
+						"rotationDegrees": 0,
+						"crop": {
+							"left": 0,
+							"top": 0,
+							"right": 0,
+							"bottom": 0
+						}
+					},
+					"visible": true,
+					"opacity": 1,
+					"volume": 1
+				},
+				{
+					"name": "Home",
+					"source": {
+						"kind": "value",
+						"value": "home-score",
+						"before": "",
+						"after": " –",
+						"decimals": 0,
+						"size": 72,
+						"color": "#ffffff"
+					},
+					"placement": {
+						"x": 80,
+						"y": 40,
+						"width": 200,
+						"height": 100,
+						"rotationDegrees": 0,
+						"crop": {
+							"left": 0,
+							"top": 0,
+							"right": 0,
+							"bottom": 0
+						}
+					},
+					"visible": true,
+					"opacity": 1,
+					"volume": 1
+				},
+				{
+					"name": "Away",
+					"source": {
+						"kind": "value",
+						"value": "away-score",
+						"before": "",
+						"after": "",
+						"decimals": 0,
+						"size": 72,
+						"color": "#ffffff"
+					},
+					"placement": {
+						"x": 290,
+						"y": 40,
+						"width": 200,
+						"height": 100,
+						"rotationDegrees": 0,
+						"crop": {
+							"left": 0,
+							"top": 0,
+							"right": 0,
+							"bottom": 0
+						}
+					},
+					"visible": true,
+					"opacity": 1,
+					"volume": 1
+				},
+				{
+					"name": "Minute",
+					"source": {
+						"kind": "value",
+						"value": "minute",
+						"before": "",
+						"after": "'",
+						"decimals": 0,
+						"size": 48,
+						"color": "#ffffff"
+					},
+					"placement": {
+						"x": 500,
+						"y": 40,
+						"width": 160,
+						"height": 100,
+						"rotationDegrees": 0,
+						"crop": {
+							"left": 0,
+							"top": 0,
+							"right": 0,
+							"bottom": 0
+						}
+					},
+					"visible": true,
+					"opacity": 1,
+					"volume": 1
+				}
+			],
+			"music": null
+		},
+		{
+			"id": "back-soon",
+			"name": "Back soon",
+			"width": 1920,
+			"height": 1080,
+			"layers": [
+				{
+					"name": "Behind",
+					"source": {
+						"kind": "color",
+						"color": "#0b3d91"
+					},
+					"placement": {
+						"x": 0,
+						"y": 0,
+						"width": 1920,
+						"height": 1080,
+						"rotationDegrees": 0,
+						"crop": {
+							"left": 0,
+							"top": 0,
+							"right": 0,
+							"bottom": 0
+						}
+					},
+					"visible": true,
+					"opacity": 1,
+					"volume": 1
+				},
+				{
+					"name": "Text",
+					"source": {
+						"kind": "text",
+						"text": "Back soon",
+						"size": 120,
+						"color": "#ffffff"
+					},
+					"placement": {
+						"x": 600,
+						"y": 460,
+						"width": 900,
+						"height": 160,
+						"rotationDegrees": 0,
+						"crop": {
+							"left": 0,
+							"top": 0,
+							"right": 0,
+							"bottom": 0
+						}
+					},
+					"visible": true,
+					"opacity": 1,
+					"volume": 1
+				}
+			],
+			"music": null
+		},
+		{
+			"id": "private",
+			"name": "Private",
+			"width": 1920,
+			"height": 1080,
+			"layers": [
+				{
+					"name": "Black",
+					"source": {
+						"kind": "color",
+						"color": "#000000"
+					},
+					"placement": {
+						"x": 0,
+						"y": 0,
+						"width": 1920,
+						"height": 1080,
+						"rotationDegrees": 0,
+						"crop": {
+							"left": 0,
+							"top": 0,
+							"right": 0,
+							"bottom": 0
+						}
+					},
+					"visible": true,
+					"opacity": 1,
+					"volume": 1
+				}
+			],
+			"music": null
+		},
+		{
+			"id": "board",
+			"name": "Score",
+			"width": 1024,
+			"height": 512,
+			"layers": [
+				{
+					"name": "Behind",
+					"source": {
+						"kind": "color",
+						"color": "#0b3d91"
+					},
+					"placement": {
+						"x": 0,
+						"y": 0,
+						"width": 1024,
+						"height": 512,
+						"rotationDegrees": 0,
+						"crop": {
+							"left": 0,
+							"top": 0,
+							"right": 0,
+							"bottom": 0
+						}
+					},
+					"visible": true,
+					"opacity": 1,
+					"volume": 1
+				},
+				{
+					"name": "Home",
+					"source": {
+						"kind": "value",
+						"value": "home-score",
+						"before": "",
+						"after": " –",
+						"decimals": 0,
+						"size": 240,
+						"color": "#ffffff"
+					},
+					"placement": {
+						"x": 120,
+						"y": 120,
+						"width": 440,
+						"height": 280,
+						"rotationDegrees": 0,
+						"crop": {
+							"left": 0,
+							"top": 0,
+							"right": 0,
+							"bottom": 0
+						}
+					},
+					"visible": true,
+					"opacity": 1,
+					"volume": 1
+				},
+				{
+					"name": "Away",
+					"source": {
+						"kind": "value",
+						"value": "away-score",
+						"before": "",
+						"after": "",
+						"decimals": 0,
+						"size": 240,
+						"color": "#ffffff"
+					},
+					"placement": {
+						"x": 600,
+						"y": 120,
+						"width": 300,
+						"height": 280,
+						"rotationDegrees": 0,
+						"crop": {
+							"left": 0,
+							"top": 0,
+							"right": 0,
+							"bottom": 0
+						}
+					},
+					"visible": true,
+					"opacity": 1,
+					"volume": 1
+				}
+			],
+			"music": null
+		},
+		{
+			"id": "player-card",
+			"name": "Player's card",
+			"width": 1024,
+			"height": 512,
+			"layers": [
+				{
+					"name": "Behind",
+					"source": {
+						"kind": "color",
+						"color": "#ffcc00"
+					},
+					"placement": {
+						"x": 0,
+						"y": 0,
+						"width": 1024,
+						"height": 512,
+						"rotationDegrees": 0,
+						"crop": {
+							"left": 0,
+							"top": 0,
+							"right": 0,
+							"bottom": 0
+						}
+					},
+					"visible": true,
+					"opacity": 1,
+					"volume": 1
+				},
+				{
+					"name": "Photo",
+					"source": {
+						"kind": "valuePicture",
+						"value": "player-photo"
+					},
+					"placement": {
+						"x": 40,
+						"y": 56,
+						"width": 400,
+						"height": 400,
+						"rotationDegrees": 0,
+						"crop": {
+							"left": 0,
+							"top": 0,
+							"right": 0,
+							"bottom": 0
+						}
+					},
+					"visible": true,
+					"opacity": 1,
+					"volume": 1
+				},
+				{
+					"name": "Number",
+					"source": {
+						"kind": "value",
+						"value": "player",
+						"before": "",
+						"after": "",
+						"decimals": 0,
+						"size": 200,
+						"color": "#0b3d91"
+					},
+					"placement": {
+						"x": 480,
+						"y": 40,
+						"width": 500,
+						"height": 220,
+						"rotationDegrees": 0,
+						"crop": {
+							"left": 0,
+							"top": 0,
+							"right": 0,
+							"bottom": 0
+						}
+					},
+					"visible": true,
+					"opacity": 1,
+					"volume": 1
+				},
+				{
+					"name": "Name",
+					"source": {
+						"kind": "value",
+						"value": "player-name",
+						"before": "",
+						"after": "",
+						"decimals": 0,
+						"size": 72,
+						"color": "#0b3d91"
+					},
+					"placement": {
+						"x": 480,
+						"y": 300,
+						"width": 520,
+						"height": 100,
+						"rotationDegrees": 0,
+						"crop": {
+							"left": 0,
+							"top": 0,
+							"right": 0,
+							"bottom": 0
+						}
+					},
+					"visible": true,
+					"opacity": 1,
+					"volume": 1
+				}
+			],
+			"music": null
+		},
+		{
+			"id": "board-off",
+			"name": "Dark",
+			"width": 1024,
+			"height": 512,
+			"layers": [
+				{
+					"name": "Black",
+					"source": {
+						"kind": "color",
+						"color": "#000000"
+					},
+					"placement": {
+						"x": 0,
+						"y": 0,
+						"width": 1024,
+						"height": 512,
+						"rotationDegrees": 0,
+						"crop": {
+							"left": 0,
+							"top": 0,
+							"right": 0,
+							"bottom": 0
+						}
+					},
+					"visible": true,
+					"opacity": 1,
+					"volume": 1
+				}
+			],
+			"music": null
+		}
+	],
+	"outputs": [
+		{
+			"id": "stream",
+			"name": "Stream",
+			"width": 1920,
+			"height": 1080,
+			"volume": 1,
+			"scenes": {
+				"kind": "own",
+				"first": "wide",
+				"waiting": "back-soon",
+				"private": "private"
+			}
+		},
+		{
+			"id": "giant-screen",
+			"name": "Giant screen",
+			"width": 1024,
+			"height": 512,
+			"volume": 0,
+			"scenes": {
+				"kind": "own",
+				"first": "board",
+				"waiting": "board",
+				"private": "board-off"
+			}
+		},
+		{
+			"id": "bar",
+			"name": "Screen of the bar",
+			"width": 1280,
+			"height": 720,
+			"volume": 0,
+			"scenes": {
+				"kind": "sameAs",
+				"output": "stream"
+			}
+		}
+	],
+	"events": [
+		{
+			"id": "goal",
+			"name": "Goal",
+			"details": [
+				{
+					"value": "player",
+					"list": "players"
+				}
+			]
+		},
+		{
+			"id": "goal-against",
+			"name": "Goal against",
+			"details": []
+		},
+		{
+			"id": "corner",
+			"name": "Corner",
+			"details": []
+		}
+	],
+	"cues": [
+		{
+			"id": "goal",
+			"name": "Goal",
+			"event": "goal",
+			"priority": 10,
+			"lastsSeconds": 8,
+			"tooLateAfterSeconds": 20,
+			"changes": [
+				{
+					"kind": "add",
+					"value": "home-score",
+					"number": 1
+				}
+			],
+			"views": [
+				{
+					"output": "stream",
+					"scene": "goal",
+					"sound": {
+						"value": "player-sound",
+						"file": "goal.flac",
+						"volume": 1
+					}
+				},
+				{
+					"output": "giant-screen",
+					"scene": "player-card",
+					"sound": null
+				}
+			]
+		},
+		{
+			"id": "goal-against",
+			"name": "Goal against",
+			"event": "goal-against",
+			"priority": 10,
+			"lastsSeconds": 1,
+			"tooLateAfterSeconds": 20,
+			"changes": [
+				{
+					"kind": "add",
+					"value": "away-score",
+					"number": 1
+				}
+			],
+			"views": []
+		},
+		{
+			"id": "corner",
+			"name": "Corner",
+			"event": "corner",
+			"priority": 1,
+			"lastsSeconds": 5,
+			"tooLateAfterSeconds": 3,
+			"changes": [],
+			"views": [
+				{
+					"output": "stream",
+					"scene": "close",
+					"sound": null
+				}
+			]
+		}
+	]
+}

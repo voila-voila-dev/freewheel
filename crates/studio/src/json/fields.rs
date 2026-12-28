@@ -50,12 +50,38 @@ impl Fields {
             .ok_or_else(|| self.error(name, "is missing"))
     }
 
+    /// Whether a field is there and `null`.
+    pub fn is_null(&self, name: &str) -> bool {
+        self.fields
+            .iter()
+            .any(|(known, value)| known == name && *value == Json::Null)
+    }
+
     pub fn object(&mut self, name: &str) -> Result<Self, JsonError> {
         Self::of(self.take(name)?, self.path(name))
     }
 
     pub fn list(&mut self, name: &str) -> Result<Vec<(String, Json)>, JsonError> {
         elements(self.take(name)?, &self.path(name))
+    }
+
+    /// The object in a field, or `None` for `null`.
+    pub fn optional_object(&mut self, name: &str) -> Result<Option<Self>, JsonError> {
+        match self.take(name)? {
+            Json::Null => Ok(None),
+            value => Self::of(value, self.path(name)).map(Some),
+        }
+    }
+
+    /// Every field left, with its name, its path and its value: for an object whose names are data.
+    pub fn into_entries(self) -> Vec<(String, String, Json)> {
+        let place = |name: &str| self.path(name);
+        let places: Vec<String> = self.fields.iter().map(|(name, _)| place(name)).collect();
+        self.fields
+            .into_iter()
+            .zip(places)
+            .map(|((name, value), path)| (name, path, value))
+            .collect()
     }
 
     pub fn text(&mut self, name: &str) -> Result<String, JsonError> {
@@ -78,6 +104,17 @@ impl Fields {
             Json::Number(value) if (least..=most).contains(&value) => Ok(value),
             Json::Number(_) => Err(self.error(name, format!("must be from {least} to {most}"))),
             _ => Err(self.error(name, "must be a number")),
+        }
+    }
+
+    /// A whole number from `least` to `most`.
+    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)] // checked to be in range
+    pub fn whole(&mut self, name: &str, least: u32, most: u32) -> Result<u32, JsonError> {
+        let value = self.number(name, f64::from(least), f64::from(most))?;
+        if value.fract() == 0.0 {
+            Ok(value as u32)
+        } else {
+            Err(self.error(name, "must be a whole number"))
         }
     }
 
