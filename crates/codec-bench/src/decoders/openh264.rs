@@ -2,6 +2,10 @@
 
 use crate::{DecodeError, Picture, PictureDecoder};
 
+/// Most pictures H.264 lets a decoder hold back (ITU-T H.264, `MaxDpbFrames`).
+#[cfg(has_openh264)]
+const MOST_HELD: usize = 16;
+
 /// One openh264 decoder.
 #[derive(Debug)]
 pub struct Openh264 {
@@ -81,7 +85,28 @@ impl PictureDecoder for Openh264 {
         }
     }
 
-    fn finish(&mut self, _: &mut dyn FnMut(&Picture)) -> Result<(), DecodeError> {
+    fn finish(&mut self, on_picture: &mut dyn FnMut(&Picture)) -> Result<(), DecodeError> {
+        // The count of pictures held goes down at each call; this bound is for a broken one.
+        for _ in 0..MOST_HELD {
+            let mut found = super::planes::ForeignPlanes::empty();
+            // SAFETY: the handle is live; every pointer is to a local of the right size.
+            let state = unsafe {
+                ffi::fw_openh264_flush(
+                    self.handle.as_ptr(),
+                    found.planes.as_mut_ptr(),
+                    found.strides.as_mut_ptr(),
+                    &raw mut found.width,
+                    &raw mut found.height,
+                )
+            };
+            if state != 1 {
+                break;
+            }
+            // SAFETY: openh264 keeps the picture until the next call.
+            if unsafe { found.copy_into(&mut self.picture) } {
+                on_picture(&self.picture);
+            }
+        }
         Ok(())
     }
 }
@@ -105,6 +130,13 @@ mod ffi {
             decoder: *mut c_void,
             data: *const u8,
             length: i32,
+            planes: *mut *const u8,
+            strides: *mut i32,
+            width: *mut i32,
+            height: *mut i32,
+        ) -> i32;
+        pub fn fw_openh264_flush(
+            decoder: *mut c_void,
             planes: *mut *const u8,
             strides: *mut i32,
             width: *mut i32,
