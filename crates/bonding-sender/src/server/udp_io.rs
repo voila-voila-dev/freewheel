@@ -10,6 +10,7 @@ use crate::srtla::{IoFailure, LinkHandle, SafeRecording, SenderEvent, SenderIo};
 
 use super::log_line::log_line;
 use super::recording_folder::RecordingFolder;
+use super::upload_status::{Connection, UploadStage};
 
 /// Send buffer asked for each link socket, as upstream does (Linux grants at most
 /// `net.core.wmem_max`, doubled).
@@ -53,6 +54,13 @@ impl UdpIo {
     pub fn with_recordings(mut self, recordings: RecordingFolder) -> Self {
         self.recordings = Some(recordings);
         self
+    }
+
+    /// How the box is connected, and what the upload does, for whoever reads its status.
+    pub fn on_connection(&self, connection: Connection, stage: UploadStage) {
+        if let Some(recordings) = &self.recordings {
+            recordings.on_connection(connection, stage);
+        }
     }
 
     /// The socket the SRT caller sends to.

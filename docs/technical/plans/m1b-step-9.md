@@ -117,7 +117,7 @@ change.
 
 - `FREEWHEEL_UPLOAD_STATUS=<path>`: a small JSON file replaced every second: connection
   (`no_network`, `connecting`, `connected`), upload (`waiting`, `uploading`, `all_safe`,
-  `server_disk_full`), recordings safe / total, bytes safe / total, rate over the last 30 s, time
+  `server_disk_full`, `server_refuses`), recordings safe / total, bytes safe / total, rate over the last 30 s, time
   left, and each recording with its share.
 - `freewheel-upload-status` prints it as one plain sentence, then one line per recording. A status
   older than 5 s reads "the box's sender is not running".
@@ -150,9 +150,9 @@ locally before pushing; CI has the last word.
    the simulated network: box restart, server restart, both, a lost Open, a lost State, a failed
    write.
 4. ✅ **Box, the folder**: order, new files, unreadable files, a file replaced under the same name.
-5. **Always reconnecting**: start with no network, links that come and go, the server's address
+5. ✅ **Always reconnecting**: start with no network, links that come and go, the server's address
    changing.
-6. **Status**: the JSON file, the command, the logs.
+6. ✅ **Status**: the JSON file, the command, the logs.
 7. **Lab**: `box-reboot` (`kill -9`, a new recording at each start), `server-crash` (`kill -9`),
    `evening` (three recordings waiting, no live stream, the server reached late), and one
    scenario that kills either side at random moments, its seed in the marks. The lab's copy finder

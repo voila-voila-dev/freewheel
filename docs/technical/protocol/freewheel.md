@@ -574,6 +574,52 @@ run while the upload has a backlog (CI 45253171813: `trace-drive` 95.6 %), a qui
 packets freed (CI 45278362883: 87.6 %), the live ratio cap (`varying-bandwidth` 2922 kbit/s
 intact uncapped). Not built: resuming across a restart of either side (`roadmap.md`).
 
+### Always reconnecting (M1b step 9)
+
+`freewheel-sender` starts whatever is missing, and waits for it: a network, the modems, the server's
+name, the server. Only a wrong setting or key, or a taken port, stops it.
+
+- **Modems** (`SourceListWatcher`): the source list is read every second, at once on `SIGHUP`. A
+  change counts once two reads agree, since a read may fall while the file is being written. A
+  missing or unreadable list changes nothing: it is said once, then tried again. A link whose
+  socket cannot open is tried again every second (`OPEN_RETRY_US`).
+- **The server's name** (`ServerLookup`): looked up on its own thread, tried again after 1 s, then
+  up to every 10 s. After 30 s without a usable link it is looked up again, and the links go to the
+  next address if there is one (`Sender::move_to_receiver`).
+- **The session**: a link not accepted joins again every 250 ms, and encrypted, a handshake starts
+  after 3 s of silence. No live stream is needed: the upload runs alone.
+
+Tests: `tests/reconnecting.rs` (two minutes without any link, then the upload runs again within 5 s,
+in clear and encrypted) and `tests/recording_folder.rs` (the server comes late and moved).
+
+### Where the upload stands (M1b step 9)
+
+`FREEWHEEL_UPLOAD_STATUS=<path>`: a file replaced whole every second, one JSON object on one line.
+Put it in memory (`/run`), not on the recordings' disk.
+
+| Key | Meaning |
+|---|---|
+| `connection` | `no_network`, `connecting` (a network, no answer from the server), `connected` |
+| `upload` | `waiting` (no link may carry it now), `uploading`, `all_safe`, `server_disk_full`, `server_refuses` |
+| `safe_recordings`, `total_recordings`, `safe_bytes`, `total_bytes` | safe = on the server's disk |
+| `rate_bps` | what reached the server's disk over the last 30 s |
+| `remaining_s` | at that rate; `null` when nothing goes |
+| `recordings` | each one, oldest first: `name`, `bytes`, `safe_bytes`, `safe`, `unreadable` |
+
+After a restart of the box, a recording counts as safe once the server said so again: the numbers
+start from zero and catch up as each recording is asked about.
+
+`freewheel-upload-status [FILE]` says it in plain words:
+
+```
+Connected, 1 of 3 recordings safe on the server, 12 GB left, about 2 h 04.
+  morning.ts  4.0 GB  safe
+  noon.ts  8.0 GB  25 %
+  evening.ts  6.0 GB  0 %
+```
+
+A status older than 5 s reads "The box's sender is not running."
+
 ## Multipath QUIC, measured (M1b step 8)
 
 A measurement next to our transport, not a verdict (Emilien, 2026-12-06): nothing here moves the

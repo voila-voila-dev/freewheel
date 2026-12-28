@@ -31,6 +31,10 @@ pub struct FreewheelLinkStatus {
     pub handle: LinkHandle,
     /// Its source address.
     pub source: Ipv4Addr,
+    /// Its socket is open: the address exists on the box.
+    pub open: bool,
+    /// Recordings may go by it.
+    pub carries_recordings: bool,
     /// It may carry data now.
     pub usable: bool,
     /// Smoothed RTT, in microseconds.
@@ -254,6 +258,18 @@ impl Sender {
             kept
         });
         added
+    }
+
+    /// The server is now at `receiver`: every link joins it there. The session's id stays, so a
+    /// server that only changed address knows it again.
+    pub fn move_to_receiver(&mut self, receiver: SocketAddrV4, io: &mut impl SenderIo) {
+        self.receiver = receiver;
+        io.report(SenderEvent::TryingReceiver { receiver });
+        for index in 0..self.links.len() {
+            if let Some(handle) = self.links.get(index).map(|link| link.handle) {
+                self.on_close(handle);
+            }
+        }
     }
 
     /// Opens every link not open yet. Returns how many links are open.
@@ -962,6 +978,8 @@ impl Sender {
         self.links.iter().map(|link| FreewheelLinkStatus {
             handle: link.handle,
             source: link.source,
+            open: link.open,
+            carries_recordings: link.carries_recordings,
             usable: link.usable(),
             smoothed_rtt_us: link.estimate.smoothed_rtt_us(),
             rate_bps: link.estimate.rate_bps(),

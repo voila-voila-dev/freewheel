@@ -16,6 +16,8 @@ use crate::srtla::{IoFailure, SafeRecording};
 use super::file_mark::FileMark;
 use super::recording_identity::RecordingIdentities;
 use super::recording_queue::{ListedRecording, QueuedRecording, RecordingQueue};
+use super::status_file::StatusFile;
+use super::upload_status::{Connection, UploadStage};
 
 /// How often the directory is read again, and the new bytes of the recording going up made safe
 /// on the box's disk.
@@ -33,7 +35,7 @@ pub struct RecordingFolder {
     current: Option<OpenedRecording>,
 }
 
-/// What the transport tells the thread of the recording with this mark.
+/// What the transport tells the thread, mostly of the recording with this mark.
 #[derive(Debug, Clone, Copy)]
 enum News {
     Safe {
@@ -43,6 +45,7 @@ enum News {
     },
     NotTheServers(FileMark),
     Unreadable(FileMark),
+    Connection(Connection, UploadStage),
 }
 
 /// The recording that goes up, open.
@@ -54,16 +57,17 @@ struct OpenedRecording {
 }
 
 impl RecordingFolder {
-    /// Follows the recordings of `directory`.
+    /// Follows the recordings of `directory`, and writes where their upload stands to `status`
+    /// every second, if there is one.
     ///
     /// # Errors
     /// The thread cannot start.
-    pub fn start(directory: PathBuf) -> io::Result<Self> {
+    pub fn start(directory: PathBuf, status: Option<PathBuf>) -> io::Result<Self> {
         let (update, updates) = sync_channel(UPDATES_WAITING);
         let (news, told) = channel();
         thread::Builder::new()
             .name("recordings".to_owned())
-            .spawn(move || Follower::new(directory).run(&update, &told))?;
+            .spawn(move || Follower::new(directory, status).run(&update, &told))?;
         Ok(Self {
             updates,
             news,
@@ -89,6 +93,11 @@ impl RecordingFolder {
                 whole,
             });
         }
+    }
+
+    /// How the box is connected, and what the upload does, for the status.
+    pub fn on_connection(&self, connection: Connection, stage: UploadStage) {
+        let _ = self.news.send(News::Connection(connection, stage));
     }
 
     /// The server knows another recording under the current one's id: it gets a new one.
@@ -120,17 +129,19 @@ struct Follower {
     identities: RecordingIdentities,
     queue: RecordingQueue,
     opened: Option<OpenedRecording>,
+    status: StatusFile,
     started: Instant,
     directory_failure_reported: bool,
 }
 
 impl Follower {
-    fn new(directory: PathBuf) -> Self {
+    fn new(directory: PathBuf, status: Option<PathBuf>) -> Self {
         Self {
             identities: RecordingIdentities::new(&directory),
             directory,
             queue: RecordingQueue::default(),
             opened: None,
+            status: StatusFile::new(status),
             started: Instant::now(),
             directory_failure_reported: false,
         }
@@ -147,6 +158,8 @@ impl Follower {
             if self.advance() && updates.send(self.opened.clone()).is_err() {
                 return;
             }
+            self.status
+                .write_if_due(self.started.elapsed(), &self.queue);
             match news.recv_timeout(next_listing.saturating_duration_since(Instant::now())) {
                 Ok(first) => {
                     self.hear(first);
@@ -164,6 +177,10 @@ impl Follower {
         match news {
             News::Safe { mark, bytes, whole } => self.queue.on_safe(mark, bytes, whole),
             News::NotTheServers(mark) => self.queue.on_another_recording(mark),
+            News::Connection(connection, stage) => {
+                self.status.connection = connection;
+                self.status.stage = stage;
+            }
             News::Unreadable(mark) => {
                 self.set_aside(mark, &io::ErrorKind::UnexpectedEof.into());
             }

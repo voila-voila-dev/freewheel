@@ -13,7 +13,10 @@ use std::time::{Duration, Instant};
 
 use bonding_receiver::freewheel::RecordingSettings as ReceiverRecordingSettings;
 use bonding_sender::freewheel::{RecordingSettings, SafeRecording, Sender};
-use bonding_sender::server::{RecordingFolder, UdpIo, random_session_id, serve_freewheel};
+use bonding_sender::server::{
+    Connection, RecordingFolder, ServerLookup, ServerName, SourceListWatcher, Surroundings, UdpIo,
+    UploadStage, UploadStatus, random_session_id, serve_freewheel,
+};
 
 type TestResult = Result<(), Box<dyn Error>>;
 
@@ -63,7 +66,7 @@ fn of_length(bytes: u64) -> impl Fn(Option<SafeRecording>) -> bool {
 #[test]
 fn a_recording_keeps_its_id_across_restarts_growth_and_a_new_name() -> TestResult {
     let directory = temporary_directory("id")?;
-    let mut folder = RecordingFolder::start(directory.clone())?;
+    let mut folder = RecordingFolder::start(directory.clone(), None)?;
     assert_eq!(folder.current(), None);
     fs::write(directory.join("ride.part"), [1; 100])?;
     let first = wait_for(&mut folder, of_length(100)).ok_or("none")?;
@@ -77,7 +80,7 @@ fn a_recording_keeps_its_id_across_restarts_growth_and_a_new_name() -> TestResul
         .append(true)
         .open(directory.join("ride.ts"))?;
     std::io::Write::write_all(&mut grown, &[2; 50])?;
-    let mut folder = RecordingFolder::start(directory.clone())?;
+    let mut folder = RecordingFolder::start(directory.clone(), None)?;
     let again = wait_for(&mut folder, of_length(150)).ok_or("none")?;
     assert_eq!(again.id, first.id);
 
@@ -86,7 +89,7 @@ fn a_recording_keeps_its_id_across_restarts_growth_and_a_new_name() -> TestResul
     for entry in fs::read_dir(directory.join(".upload"))? {
         fs::write(entry?.path(), "zz")?;
     }
-    let mut folder = RecordingFolder::start(directory.clone())?;
+    let mut folder = RecordingFolder::start(directory.clone(), None)?;
     let damaged = wait_for(&mut folder, of_length(150)).ok_or("none")?;
     assert_ne!(damaged.id, first.id);
     fs::remove_dir_all(&directory)?;
@@ -98,7 +101,7 @@ fn another_recording_under_the_same_name_gets_another_id() -> TestResult {
     let directory = temporary_directory("replaced")?;
     let path = directory.join("ride.ts");
     fs::write(&path, [1; 100])?;
-    let mut folder = RecordingFolder::start(directory.clone())?;
+    let mut folder = RecordingFolder::start(directory.clone(), None)?;
     let first = wait_for(&mut folder, of_length(100)).ok_or("none")?;
 
     // Emptied, then written again.
@@ -138,7 +141,7 @@ fn an_unreadable_recording_is_left_aside() -> TestResult {
     }
     thread::sleep(Duration::from_millis(20));
     fs::write(directory.join("b.ts"), [2; 20])?;
-    let mut folder = RecordingFolder::start(directory.clone())?;
+    let mut folder = RecordingFolder::start(directory.clone(), None)?;
     wait_for(&mut folder, of_length(20));
     fs::remove_dir_all(&directory)?;
     Ok(())
@@ -181,10 +184,24 @@ fn start_server(
 }
 
 fn start_box(server: SocketAddrV4, recordings: &Path) -> Result<Running, Box<dyn Error>> {
-    let mut io = UdpIo::new(UdpSocket::bind((Ipv4Addr::LOCALHOST, 0))?)
-        .with_recordings(RecordingFolder::start(recordings.to_path_buf())?);
-    let mut sender = Sender::new(random_session_id()?, server);
-    sender.reload_sources(&[Ipv4Addr::LOCALHOST], &mut io);
+    let mut io = UdpIo::new(UdpSocket::bind((Ipv4Addr::LOCALHOST, 0))?).with_recordings(
+        RecordingFolder::start(
+            recordings.to_path_buf(),
+            Some(recordings.with_extension("status")),
+        )?,
+    );
+    let sources = recordings.with_extension("sources");
+    fs::write(&sources, "127.0.0.1\n")?;
+    let surroundings = Surroundings {
+        sources: SourceListWatcher::start(sources)?,
+        server: ServerLookup::start(ServerName {
+            host: server.ip().to_string(),
+            port: server.port(),
+        })?,
+    };
+    // The server moved since the name was last looked up: the box finds it by itself.
+    let elsewhere = SocketAddrV4::new(Ipv4Addr::LOCALHOST, 9);
+    let mut sender = Sender::new(random_session_id()?, elsewhere);
     sender.enable_recording(&RecordingSettings::new(recordings.to_path_buf()));
     let stop = Arc::new(AtomicBool::new(false));
     let stopped = Arc::clone(&stop);
@@ -192,7 +209,7 @@ fn start_box(server: SocketAddrV4, recordings: &Path) -> Result<Running, Box<dyn
         let _ = serve_freewheel(
             &mut sender,
             &mut io,
-            Path::new("/nonexistent"),
+            &surroundings,
             WAKE,
             &AtomicBool::new(false),
             &stopped,
@@ -255,6 +272,16 @@ fn every_recording_goes_up_whatever_restarts_and_new_ones_are_found() -> TestRes
     while whole_copies(&copies).len() < expected.len() && Instant::now() < deadline {
         thread::sleep(Duration::from_millis(50));
     }
+    let status = recordings.with_extension("status");
+    let all_safe = loop {
+        let status = UploadStatus::decode(&fs::read_to_string(&status)?).ok_or("no status")?;
+        if status.stage == UploadStage::AllSafe || Instant::now() > deadline {
+            break status;
+        }
+        thread::sleep(Duration::from_millis(50));
+    };
+    assert_eq!(all_safe.connection, Connection::Connected);
+    assert_eq!(all_safe.safe_recordings(), 5, "{all_safe}");
     sending.stop();
     server.stop();
     assert!(
