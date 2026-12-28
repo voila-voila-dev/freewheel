@@ -216,3 +216,30 @@ jobs:
           path: |
             bench/transport-results.json
             .cache/transport-bench/
+
+  codec-bench:
+    # What the studio's video would cost (M2 step 1): its decoders, libx264's presets,
+    # a scene of four layers. On x64, like the server, and on ARM64. A measure, not a gate.
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg x264 time shellcheck
+      - run: shellcheck labs/codecs/bench.sh
+      - uses: actions/cache@v4
+        with:
+          path: .cache/codecs/clip.y4m
+          key: codec-bench-park-joy-300
+      - run: labs/codecs/bench.sh
+      - if: always()
+        run: cat .cache/codecs/report.md >> "$GITHUB_STEP_SUMMARY"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: codec-bench-${{ matrix.runner }}
+          path: |
+            .cache/codecs/report.md
+            .cache/codecs/damage-*.txt

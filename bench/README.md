@@ -103,3 +103,46 @@ Reading:
   test `trace_drive`). irlserver does no better.
 - **Latency**: 2.06–2.13 s median, SRT's 2 s buffer plus the network. A transport that recovers
   losses itself can shorten that buffer: the p50 / p99 columns say by how much.
+
+## Studio codecs (M2 step 1)
+
+`labs/codecs/bench.sh` (CI job `codec-bench`, x64 and ARM64): what freewheel studio's video costs, before it is
+built. Ten seconds of `park_joy` (SVT), a camera moving along trees, 1080p played at 30 pictures a second: a
+demanding picture, as from a bike. The input is encoded as a box would: one reference picture, no B-frame, constant
+bitrate, a keyframe every 2 s. CPU is per second of video: 1000 ms is one CPU, all the time.
+
+Results of 2026-12-28 (CI run 52285935646, `efb9011`), x64 (AMD EPYC 9V74) / ARM64 (Neoverse N2), one thread:
+
+| Decoding | ffmpeg 6.1, for scale | **In Rust, kept** | C++ library |
+|---|---|---|---|
+| H.265, 6 Mbit/s | 348 / 383 ms | `rusty_h265` **406 / 534 ms** | `libde265` 1164 / 1098 ms |
+| H.265, 12 Mbit/s | 484 / 497 ms | `rusty_h265` **580 / 722 ms** | `libde265` 1430 / 1386 ms |
+| H.264, 6 Mbit/s | 203 / 210 ms | `rusty_h264` **176 / 414 ms** | `openh264` 426 / 368 ms |
+| H.264, 12 Mbit/s | 298 / 296 ms | `rusty_h264` **263 / 502 ms** | `openh264` 599 / 509 ms |
+
+Every picture of every decoder is ffmpeg's, byte for byte.
+
+| `libx264`, 6 Mbit/s, 4 threads | CPU | Speed | Likeness to the source (SSIM) |
+|---|---|---|---|
+| `superfast` | 858 / 658 ms | 3.7 / 5.2 × real time | 0.778 |
+| **`veryfast`** | 1539 / 1186 ms | 1.7 / 2.2 × real time | 0.802 |
+| `faster` | 2897 / 2211 ms | 1.2 / 1.6 × real time | 0.816 |
+| `fast` | 3649 / 2962 ms | 0.9 / 1.0 × real time | 0.819 |
+
+| Four layers, one thread | CPU |
+|---|---|
+| 1080p camera | 6 / 6 ms |
+| 720p camera, scaled up (first version, not optimised) | 426 / 333 ms |
+
+| 200 damaged streams each (x64 / ARM64) | Crashes, hangs | Right again after the next keyframe |
+|---|---|---|
+| `rusty_h265` | 0 | 200 / 200 |
+| `libde265` | 0 | 200 / 200 |
+| `rusty_h264`, a new decoder at the first keyframe after an error | 0 | 200 / 200 |
+| `openh264` | 0 | 185 / 184 |
+
+Reading:
+- **CI machines differ**: the run before (52281899880, EPYC 9V45) was 1.3 to 2 times faster on x64. Compare lines of one
+  run, not runs. Decoding, `veryfast` and a scaled camera: 1.5 to 2.4 CPUs.
+- **Not measured**: a rented VPS, real box or phone streams, sound, sending.
+- **Scaling** is worth work in step 3: it costs as much as decoding.

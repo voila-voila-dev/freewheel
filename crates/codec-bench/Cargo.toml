@@ -1,0 +1,27 @@
+[package]
+name = "codec-bench"
+description = "Measures the decoders, and a picture's composition, for freewheel studio (M2 step 1; lab only)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[[bin]]
+name = "measure-decoder"
+path = "src/bin/measure_decoder.rs"
+
+[[bin]]
+name = "damage-decoder"
+path = "src/bin/damage_decoder.rs"
+
+[[bin]]
+name = "measure-composition"
+path = "src/bin/measure_composition.rs"
+
+# The studio's decoders, chosen by this measure (`docs/technical/decisions.md`, 2026-12-28).
+[dependencies]
+rusty_h264-decoder = { version = "1.0.0", features = ["std", "asm"] }
+rusty_h265 = "1.0.0"
+
+[lints]
+workspace = true
