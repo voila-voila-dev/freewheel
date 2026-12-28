@@ -48,7 +48,10 @@ docker build -q --target "$target" -t "freewheel-srtla-$target" "$lab" > /dev/nu
 scenarios=("$@")
 if [ ${#scenarios[@]} -eq 0 ]; then
 	scenarios=()
-	for file in "$lab"/scenarios/*.sh; do scenarios+=("$(basename "$file" .sh)"); done
+	# Those about the recording upload have their own script, uploads.sh.
+	for file in "$lab"/scenarios/*.sh; do
+		if ! grep -q "^NEEDS_UPLOAD=1" "$file"; then scenarios+=("$(basename "$file" .sh)"); fi
+	done
 fi
 
 # Recorded traces the scenarios replay (scenarios/trace-*.sh), downloaded once into .cache/traces.
@@ -67,7 +70,7 @@ mounts+=(-v "$root/.cache/traces:/opt/traces:ro")
 
 # The recording's settings, and the sender's and receiver's FREEWHEEL_RECORDING_* the caller set,
 # go to the lab (not the recording's path and the copies' directory: the lab sets those).
-recording_variables=(-e RECORDING="${RECORDING:-0}" -e RECORDING_BPS="${RECORDING_BPS:-}" -e RECORDING_DRAIN_S="${RECORDING_DRAIN_S:-}")
+recording_variables=(-e RECORDING="${RECORDING:-0}" -e RECORDING_BPS="${RECORDING_BPS:-}" -e RECORDING_DRAIN_S="${RECORDING_DRAIN_S:-}" -e KILLS_SEED="${KILLS_SEED:-}")
 # Encryption's settings (lib/processes.sh): the keys are the lab's, the rest is the caller's.
 recording_variables+=(-e FREEWHEEL_PLAINTEXT="${FREEWHEEL_PLAINTEXT:-0}" -e FREEWHEEL_CIPHER="${FREEWHEEL_CIPHER:-}" -e FREEWHEEL_REPLAY_WINDOW_PACKETS="${FREEWHEEL_REPLAY_WINDOW_PACKETS:-}")
 while read -r variable; do

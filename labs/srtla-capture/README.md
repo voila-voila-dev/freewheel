@@ -138,6 +138,22 @@ deleted. Marks: `recording 1 started …`, `recording 1 written <bytes> bytes` (
 then `recording 1 delivered` or `recording 1 drain over`, and `recording 1 compared: …`.
 `LabRun` reads them: `recording` and `recording_whole_after_s`.
 
+### Uploads that survive anything (M1b step 9)
+
+`labs/srtla-capture/uploads.sh [parallel=2]` runs the scenarios marked `NEEDS_UPLOAD=1`, which a
+bare `run-all.sh` leaves out, and fails unless each one ends well (→ `.cache/uploads/`):
+
+| Scenario | What happens |
+|---|---|
+| `evening` | three recordings wait, no stream; the modems appear, then the server |
+| `box-reboot` | `kill -9` on the sender three times during a stream, a new recording at each start |
+| `server-crash` | `kill -9` on the receiver twice during a stream, the second time for 12 s |
+| `random-crashes` | either side or both, at random for a minute; the mark `kills seed <n>` gives the seed, `KILLS_SEED=<n>` draws the same kills again |
+
+The verdict (`expect_all_safe`, `lib/uploads.sh`): the lab waits until the box itself says all is
+safe (`freewheel-upload-status`), then compares every recording with the server's copies at once.
+`<scenario>.uploads` holds what the box said, then `OK` or `FAIL …`.
+
 ### Encryption (M1b step 7)
 
 With `SENDER=transport RECEIVER=transport`, our transport encrypts (wire format v1,

@@ -15,7 +15,7 @@ readonly LAB=/opt/lab
 export OUT=/out
 
 # shellcheck source=/dev/null
-for library in marks topology impairments processes recording capture inject traces; do source "$LAB/lib/$library.sh"; done
+for library in marks topology impairments processes recording uploads capture inject traces; do source "$LAB/lib/$library.sh"; done
 
 if [ "${1:-}" = --list ]; then
 	for file in "$LAB"/scenarios/*.sh; do
@@ -36,6 +36,11 @@ find "$OUT" -maxdepth 1 -name "$SCENARIO.*" -delete
 # Each scenario sets LINKS (how many modems to create) and defines run().
 # shellcheck source=/dev/null
 source "$LAB/scenarios/$SCENARIO.sh"
+
+if [ "${NEEDS_UPLOAD:-0}" = 1 ] && ! recording_on; then
+	echo "$SCENARIO needs RECORDING=1 SENDER=transport RECEIVER=transport (labs/srtla-capture/uploads.sh)" >&2
+	exit 2
+fi
 
 create_namespaces
 create_links "$LINKS"
