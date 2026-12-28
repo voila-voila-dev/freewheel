@@ -179,14 +179,44 @@ jobs:
           name: uploads
           path: .cache/uploads/
 
-  srtla-bench:
-    # Our sender and receiver against upstream's, and irlserver/srtla_send: delivered throughput,
-    # CPU, memory, recovery after a dead link. Fails if ours is behind upstream.
+  srtla-runs:
+    # The runs `srtla-bench` judges, on two machines of about 16 min. Every combination of a
+    # scenario is on the same machine, one at a time, so they stay comparable.
+    strategy:
+      fail-fast: false
+      matrix:
+        # Those of labs/srtla-capture/bench.sh, in two groups that last as long.
+        scenarios:
+          - steady throughput
+          - aggregation link-drop
     runs-on: ubuntu-24.04-arm
     steps:
       - uses: actions/checkout@v4
       - name: Bench every combination, 3 runs, one scenario at a time
         run: labs/srtla-capture/bench.sh 3 1
+        env:
+          SCENARIOS: ${{ matrix.scenarios }}
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: srtla-runs-${{ strategy.job-index }}
+          path: .cache/srtla-bench/
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 3
+
+  srtla-bench:
+    # Our sender and receiver against upstream's, and irlserver/srtla_send: delivered throughput,
+    # CPU, memory, recovery after a dead link. Fails if ours is behind upstream.
+    needs: srtla-runs
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: srtla-runs-*
+          path: .cache/srtla-bench/
+          merge-multiple: true
       - name: Summary and gate
         run: |
           set -o pipefail
@@ -200,26 +230,33 @@ jobs:
             .cache/srtla-bench/
 
   transport-runs:
-    # The runs `transport-bench` judges: one machine per scenario, 2 h 20 in a row otherwise. Every
-    # combination of a scenario runs on the same machine, one at a time, so they stay comparable.
+    # The runs `transport-bench` judges, on nine machines of about 16 min: 2 h 20 in a row
+    # otherwise. In one run of a scenario, every combination is on the same machine, one at a time,
+    # so they stay comparable.
     strategy:
       fail-fast: false
       matrix:
-        # Those of labs/srtla-capture/bench-transport.sh.
-        scenario: [link-drop, burst-loss, varying-bandwidth, all-links-drop, real-ride, trace-city, trace-drive]
+        run: [1, 2, 3]
+        # Those of labs/srtla-capture/bench-transport.sh, in three groups that last as long.
+        scenarios:
+          - real-ride burst-loss
+          - trace-drive link-drop
+          - trace-city varying-bandwidth all-links-drop
     runs-on: ubuntu-24.04-arm
     steps:
       - uses: actions/checkout@v4
-      - name: Bench every combination, 3 runs, one at a time
+      - name: Bench every combination, one at a time
         run: labs/srtla-capture/bench-transport.sh 3 1
         env:
-          SCENARIOS: ${{ matrix.scenario }}
+          RUN: ${{ matrix.run }}
+          SCENARIOS: ${{ matrix.scenarios }}
       - if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: transport-runs-${{ matrix.scenario }}
+          name: transport-runs-${{ strategy.job-index }}
           path: .cache/transport-bench/
           if-no-files-found: error
+          overwrite: true
           retention-days: 3
 
   transport-bench:

@@ -209,8 +209,9 @@ the receiver at the end of every run.
 Other work on the host only adds CPU and memory and takes delivered bytes away, so the summary
 keeps the best run for those; recovery varies by itself and keeps the median. The gate fails if
 our sender or receiver is behind upstream's: delivered −2 points, CPU +10 % + 30 ms, memory
-+25 % or +1 MiB, gap +200 ms, damaged frames +10, restored share −10 points. CI job
-`srtla-bench`, on a dedicated ARM64 runner: a busy laptop is not a bench.
++25 % or +1 MiB, gap +200 ms, damaged frames +10, restored share −10 points. CI jobs
+`srtla-runs` (two dedicated ARM64 runners, `SCENARIOS="<scenario>…"`) then `srtla-bench` (the gate):
+a busy laptop is not a bench.
 
 ### Transport bench (M1b)
 
@@ -242,8 +243,8 @@ top, off by default, so the transport is judged without it (Emilien, 2026-11-24)
 transport-transport+recording` fails unless every scenario got the whole recording in every run.
 The column reads `100 % in <s> s` when every run got it byte for byte (median time after the
 stream ended), else the worst run's share and how many runs were whole; `–` without a recording.
-CI jobs `transport-runs` (one machine per scenario, `SCENARIOS=<scenario>`; every combination of a
-scenario on the same one) then `transport-bench` (all of them judged together).
+CI jobs `transport-runs` (nine machines, `RUN=<n>` and `SCENARIOS="<scenario>…"`; in one run of a
+scenario, every combination on the same one) then `transport-bench` (all of them judged together).
 
 A second table says why frames were lost (`packet_capture::LossCauses`), so the next mechanism
 goes where the frames are: **capacity** (the links together carried less than the stream that
