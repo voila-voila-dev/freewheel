@@ -1,8 +1,16 @@
 name: ci
 
+# A pull request is checked once (merged with main, not its branch a second time), and main after
+# each merge.
 on:
   push:
+    branches: [main]
   pull_request:
+
+# A new push to a pull request stops the checks of the one before; main's always finish.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
 
 jobs:
   rust:
@@ -191,16 +199,43 @@ jobs:
             bench/srtla-results.json
             .cache/srtla-bench/
 
+  transport-runs:
+    # The runs `transport-bench` judges: one machine per scenario, 2 h 20 in a row otherwise. Every
+    # combination of a scenario runs on the same machine, one at a time, so they stay comparable.
+    strategy:
+      fail-fast: false
+      matrix:
+        # Those of labs/srtla-capture/bench-transport.sh.
+        scenario: [link-drop, burst-loss, varying-bandwidth, all-links-drop, real-ride, trace-city, trace-drive]
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v4
+      - name: Bench every combination, 3 runs, one at a time
+        run: labs/srtla-capture/bench-transport.sh 3 1
+        env:
+          SCENARIOS: ${{ matrix.scenario }}
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: transport-runs-${{ matrix.scenario }}
+          path: .cache/transport-bench/
+          if-no-files-found: error
+          retention-days: 3
+
   transport-bench:
     # What M1b is judged on, scenario by scenario: frames lost, longest gap, delivered bitrate,
     # encoder-to-server latency. Baseline (upstream SRTLA + SRT), our compatibility mode,
     # irlserver and our own transport (M1b), which --gate holds to the baseline; and our own
     # transport with the recording upload on, which --recording holds to delivering all of it.
+    needs: transport-runs
     runs-on: ubuntu-24.04-arm
     steps:
       - uses: actions/checkout@v4
-      - name: Bench every combination, 3 runs, one scenario at a time
-        run: labs/srtla-capture/bench-transport.sh 3 1
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: transport-runs-*
+          path: .cache/transport-bench/
+          merge-multiple: true
       - name: Summary
         run: |
           set -o pipefail

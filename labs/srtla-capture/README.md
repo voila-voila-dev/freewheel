@@ -242,7 +242,8 @@ top, off by default, so the transport is judged without it (Emilien, 2026-11-24)
 transport-transport+recording` fails unless every scenario got the whole recording in every run.
 The column reads `100 % in <s> s` when every run got it byte for byte (median time after the
 stream ended), else the worst run's share and how many runs were whole; `–` without a recording.
-CI job `transport-bench`.
+CI jobs `transport-runs` (one machine per scenario, `SCENARIOS=<scenario>`; every combination of a
+scenario on the same one) then `transport-bench` (all of them judged together).
 
 A second table says why frames were lost (`packet_capture::LossCauses`), so the next mechanism
 goes where the frames are: **capacity** (the links together carried less than the stream that
