@@ -78,4 +78,4 @@ MIT. Upstream BELABOX is copyleft (`srtla`: AGPL-3.0, `belacoder` and `belaUI`: 
 
 ## Thanks
 
-To [BELABOX](https://github.com/BELABOX), which showed the way for live streaming on the move; to the [OBS Project](https://obsproject.com), whose OBS Studio taught everyone what a live studio should be; to [OBS-Studio-Rust](https://github.com/obs-rust/obs-studio), its independent fork in Rust. None of them is affiliated with freewheel.
+To [BELABOX](https://github.com/BELABOX), which showed the way for live streaming on the move; to the [OBS Project](https://obsproject.com), whose OBS Studio taught everyone what a live studio should be; to [OBS-Studio-Rust](https://github.com/obs-rust/obs-studio), its independent fork in Rust; to [Gabin](https://github.com/miroir-labs/gabin), which switches cameras by who speaks. None of them is affiliated with freewheel.
