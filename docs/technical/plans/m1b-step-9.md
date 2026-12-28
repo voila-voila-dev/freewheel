@@ -153,11 +153,11 @@ locally before pushing; CI has the last word.
 5. ✅ **Always reconnecting**: start with no network, links that come and go, the server's address
    changing.
 6. ✅ **Status**: the JSON file, the command, the logs.
-7. **Lab**: `box-reboot` (`kill -9`, a new recording at each start), `server-crash` (`kill -9`),
+7. ✅ **Lab**: `box-reboot` (`kill -9`, a new recording at each start), `server-crash` (`kill -9`),
    `evening` (three recordings waiting, no live stream, the server reached late), and one
    scenario that kills either side at random moments, its seed in the marks. The lab's copy finder
    (`recording_copy`, the largest file) moves to the new names.
-8. **CI and docs**: 3 runs, numbers in `freewheel.md`, `roadmap.md` (step 9 ✅), then M1b's "done
+8. ✅ **CI and docs**: 3 runs, numbers in `freewheel.md`, `roadmap.md` (step 9 ✅), then M1b's "done
    when" checked line by line before calling M1b done.
 
 A real power cut cannot be tested in CI; the fake disk stands in for it. The real test is M3's:

@@ -585,6 +585,11 @@ against 2962 (2955), `trace-city` 3043 against 3022 (3043), `trace-drive` 1974 a
 `trace-drive` 183 against 1737 (182). With the upload on: `varying-bandwidth` 2990 (3013),
 `real-ride` 2918, `trace-drive` 2168 (2137).
 
+**Crashes** (`labs/srtla-capture/uploads.sh`, CI run 52237688787 and one local run): `evening`,
+`box-reboot`, `server-crash` and `random-crashes` (seeds 30778 and 25335) each end with every
+recording on the server, byte for byte, compared as soon as the box says all is safe. Here a crash
+is a `kill -9`; a real power cut, disk included, is M3's test.
+
 ### Always reconnecting (M1b step 9)
 
 `freewheel-sender` starts whatever is missing, and waits for it: a network, the modems, the server's
