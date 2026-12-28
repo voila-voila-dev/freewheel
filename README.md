@@ -1,18 +1,18 @@
 # freewheel
 
-Self-hosted mobile live streaming for long-distance bike travel. Written from scratch,
-wire-compatible with [BELABOX](https://github.com/BELABOX), plus the telemetry it never had.
+Self-hosted mobile live streaming for long-distance bike travel: the transport, the box, the server and our own
+live studio. Written from scratch, wire-compatible with [BELABOX](https://github.com/BELABOX), plus the telemetry it never had.
 
-## Where we stand (2026-12-27)
+## Where we stand (2026-12-28)
 
-**M1b, our own transport**, is on its last step. Nothing runs on a bike yet; everything below runs in emulation and CI.
+**M1b, our own transport**, is done; **M2, our own server and studio**, starts. Nothing runs on a bike yet; everything below runs in emulation and CI.
 
 - ✅ **M0 foundations**: monorepo, CI, deterministic cellular emulator (`link-emulator`), bench harness gating size, instructions and allocations.
 - ✅ **M1, SRTLA compatibility**: sender and receiver are drop-ins for `srtla_send` and `srtla_rec`, checked against the original binaries in both directions and frame by frame, on par with upstream on delivery, CPU, memory and recovery ([`bench/README.md`](bench/README.md)). Compatibility mode reproduces upstream exactly, quirks included.
 - ✅ **M1b steps 1 to 7, our transport**: scheduling by expected arrival, an encoder bitrate that follows the links, a full-quality recording uploaded on spare capacity (off by default), Noise encryption by default. On recorded LTE uplinks (`trace-drive`), it loses 164 frames where SRTLA loses 1744, and a restored link takes back 50 % of the traffic instead of 13 % (CI run 47694752478). Design: [`docs/technical/protocol/freewheel.md`](docs/technical/protocol/freewheel.md).
 - ✅ **M1b step 8, Multipath QUIC measured** on the same bench, for information: results in the same document.
-- ⏭️ **Next, M1b step 9**: the recording upload resumes after the box or the server restarts.
-- Then **M2, our own server**: receiver, relay to YouTube and Twitch, telemetry, WireGuard.
+- ✅ **M1b step 9, the recordings upload themselves**: a whole folder, resumed after any restart of the box or the server.
+- ⏭️ **Now, M2, our own server**, with the first version of [freewheel studio](docs/technical/studio.md): scenes as in OBS Studio, in Rust, without a screen or ffmpeg, controlled from the web by Emilien and his moderators. Plan: [`docs/technical/plans/m2.md`](docs/technical/plans/m2.md).
 - Later: bench hardware, encoder, agent, OS image, enclosure. See [`docs/technical/roadmap.md`](docs/technical/roadmap.md).
 
 ## Layout
@@ -31,7 +31,7 @@ wire-compatible with [BELABOX](https://github.com/BELABOX), plus the telemetry i
 | `crates/packet-capture` | Reads pcap captures; reports what upstream SRTLA does on the wire | — |
 | `crates/link-emulator` | Deterministic cellular emulator: traces, modem buffer, bursty loss, outages, handovers, address changes, reboots, uplink + downlink, radio power, data meter, synthetic traces, road scenarios | — |
 | `apps/agent` | On-board agent (Bun + Effect, one ARM64 executable): network, modems, live supervisor, telemetry, tunnel | `belaUI` |
-| `apps/server` | Own server (Bun + Effect): telemetry ingest, outage scenes, bets, replays | BELABOX cloud |
+| `apps/server` | Own server (Bun + Effect): telemetry, recordings, control room; bets and replays later. An empty shell until M2 | BELABOX cloud |
 | `apps/web` | TanStack Router + Effect: the box's control panel and the server dashboard | belaUI front |
 | `apps/freewheel.voila.dev` | The site, [freewheel.voila.dev](https://freewheel.voila.dev): docs (this `docs/` folder), demos, benchmark. Its own install | — |
 | `packages/domain` | Pure domain shared by every app (DDD, Effect Schema): telemetry outbox, positions… | — |
@@ -71,4 +71,8 @@ bun run bench        # size, instructions per packet, agent size, against the ba
 
 ## License
 
-MIT. Upstream BELABOX is copyleft (`srtla`: AGPL-3.0, `belacoder` and `belaUI`: GPL-3.0): never copy or translate its code, only observe its behaviour.
+MIT. Upstream BELABOX is copyleft (`srtla`: AGPL-3.0, `belacoder` and `belaUI`: GPL-3.0), and so are OBS Studio and OBS-Studio-Rust (GPL-2.0): never copy or translate their code, only observe their behaviour.
+
+## Thanks
+
+To [BELABOX](https://github.com/BELABOX), which showed the way for live streaming on the move; to the [OBS Project](https://obsproject.com), whose OBS Studio taught everyone what a live studio should be; to [OBS-Studio-Rust](https://github.com/obs-rust/obs-studio), its independent fork in Rust. None of them is affiliated with freewheel.

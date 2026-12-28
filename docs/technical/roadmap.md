@@ -16,7 +16,7 @@ Monorepo, CI, `link-emulator`, first pure crates, telemetry outbox.
 
 Done when: both interop directions and Rust ↔ Rust pass the e2e suite in CI, and the bench is at least on par with upstream. This is the baseline for M1b.
 
-## M1b — Our own transport ← now
+## M1b — Our own transport ✅
 Design in `docs/technical/protocol/freewheel.md`: three traffic classes (live, reliable, background recording upload), per-link estimation, arrival-time scheduler, adaptive FEC, deadline-aware retransmission, cross-layer bitrate, session ids, Noise encryption. Prototype candidates, benchmark them against the SRTLA baseline on the same emulated links and recorded traces. The server speaks both protocols.
 
 1. ✅ **Bench for M1b**: the measures of "How we decide", per scenario, on the same lab as M1. Done: `frame-times` dates every video frame at the encoder's output and at the SRT listener's (`LabRun::latency`: p50 / p99 over the intact frames), delivered bitrate per run, `replay_trace` replays recorded LTE uplinks (`trace-city`, `trace-drive`), `labs/srtla-capture/bench-transport.sh` + `bench-transport` (table, JSON, `--gate` for a candidate against the baseline), CI job `transport-bench`. Baseline in `bench/README.md` ("Transport"). The recording measure waits for the background class (step 6).
@@ -40,8 +40,8 @@ Checked after step 9 (2026-12-28, CI run 52201588740; `freewheel.md`, "After ste
 - **Recording**: 100 % in all 21 runs, and after crashes of either side (`uploads.sh`).
 - **Start on time**: any opening packet lost, on any of 1 to 3 links, both ways, in clear and encrypted (`starts_on_time_whichever_opening_packet_is_lost`). The SRT handshake answer relies on SRT's own retry; in the lab, the first answer was lost on link 1 only (step 8).
 
-## M2 — Own server
-Receiver + SRT listener, relay to YouTube/Twitch, telemetry ingest and storage, WireGuard endpoint. Deployed on a VPS with infrastructure as code. Plan, waiting for Emilien's validation: `plans/m2.md`.
+## M2 — Own server, and version 1 of the studio ← now
+Receives our transport and SRTLA; `freewheel-studio`, our own studio in Rust (scenes, sound, no ffmpeg, no screen), keeps YouTube and Twitch fed whatever happens to the box; a control room on the web for Emilien and his moderators; recordings, telemetry, WireGuard endpoint. Deployed on a VPS with infrastructure as code. Plan, validated on 2026-12-28: `plans/m2.md`. The studio's vision and its next versions: `studio.md`.
 
 Done when: a test stream from a laptop goes live on YouTube through our server, and survives a scripted link outage.
 
@@ -79,6 +79,9 @@ Done when: the 3-day test passes with no lost GPS point and no lost recording.
 
 ## M8 — Custom hardware
 Power and sensor board, then possibly an RK3588 carrier board, with a quality manufacturer in China (JLCPCB / PCBWay for prototypes, an ODM once stable).
+
+## Studio, versions 2 and 3
+After a real live from the bike has worked with version 1 (M2); their place among the milestones is decided then. Version 2: scene editor in the browser, import of OBS scenes, web pages as layers, `obs-websocket`. Version 3: desktop app with screen and webcam capture. See `studio.md`.
 
 ## M9 — Native mobile app
 Our own iOS (Swift) and Android (Kotlin) app, native for performance and battery: phone as a second camera, a backup streamer when the box is down, and the box's remote control. The Rust transport crates are embedded through a thin C ABI, so the phone speaks exactly the same protocol as the box.

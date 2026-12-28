@@ -1,6 +1,6 @@
 {
 	"name": "@freewheel/server",
-	"description": "Own server: telemetry ingest, outage scenes, bets, replays, dashboard API",
+	"description": "Own server: telemetry, recordings, control room; bets and replays later",
 	"private": true,
 	"type": "module",
 	"imports": {
