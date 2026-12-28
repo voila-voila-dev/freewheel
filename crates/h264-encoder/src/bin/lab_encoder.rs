@@ -16,7 +16,7 @@ use std::process::ExitCode;
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 use bitrate_control::{CapacityReport, Controller, ControllerSettings, MAX_REPORT_LEN};
-use h264_encoder::{Encoder, EncoderSettings};
+use h264_encoder::{Encoder, EncoderSettings, Purpose};
 
 const USAGE: &str = "usage: lab-encoder --width W --height H --fps F --keyint K --max-bitrate BPS [--audio-bitrate BPS] [--capacity-socket PATH]";
 /// Set in the environment, every capacity report is a mark too (`encoder report …`).
@@ -64,6 +64,7 @@ fn parse_options(arguments: Vec<String>) -> Option<Options> {
     }
     Some(Options {
         settings: EncoderSettings {
+            purpose: Purpose::Lab,
             width: width?,
             height: height?,
             fps: fps?,
@@ -130,7 +131,8 @@ fn run(options: &Options) -> Result<(), String> {
         }
         let bytes = encoder
             .encode(&frame, pts, &mut out)
-            .map_err(|error| format!("frame {pts}: {error}"))?;
+            .map_err(|error| format!("frame {pts}: {error}"))?
+            .map_or(0, |picture| picture.bytes);
         pts += 1;
         let h264 = out.get(..bytes).unwrap_or_default();
         stdout

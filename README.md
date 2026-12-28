@@ -23,9 +23,11 @@ live studio. Written from scratch, wire-compatible with [BELABOX](https://github
 | `crates/bonding-receiver` | Bonding receiver for our server: our transport (`freewheel-receiver`) and SRTLA compatibility mode (pure state machine + one-thread UDP server) | `srtla_rec` |
 | `crates/bonding-sender` | Bonding sender for the box: our transport (`freewheel-sender`) and SRTLA compatibility mode (pure state machine + one-thread UDP server) | `srtla_send` |
 | `crates/freewheel-noise` | Our transport's cryptography, from audited crates: Noise handshake, sealed packets, replay window, keys | — |
-| `crates/h264-encoder` | H.264 encoder for the lab whose bitrate changes while it runs (libx264) | — |
+| `crates/h264-encoder` | H.264 encoding with libx264: for the lab, with a bitrate that changes while it runs, and for the studio | — |
 | `crates/studio` | freewheel studio, pure so far: the show file (scenes, values, outputs, events, cues) and what each output gets at each picture (M2 steps 2 and 2b) | OBS Studio |
 | `crates/studio-composition` | Makes the picture and the sound of each output: layers, text, fades, mixing (M2 step 3) | OBS Studio |
+| `crates/studio-encoding` | Encodes the picture and the sound of each output, once for all its platforms (M2 step 4) | OBS Studio |
+| `crates/studio-platforms` | Sends each output to YouTube, Twitch or any RTMP server, over RTMP or RTMPS: one that fails comes back alone and never slows another (M2 step 4) | OBS Studio, ffmpeg |
 | `crates/codec-bench` | What the studio's video costs: decoders, composition (M2 step 1, lab only) | — |
 | `crates/net-sys` | The few C calls std lacks (`poll`, `setsockopt`, `signal`), behind safe wrappers | — |
 | `crates/bitrate-control` | Adaptive bitrate controller, pure | `belacoder` |
@@ -43,6 +45,7 @@ live studio. Written from scratch, wire-compatible with [BELABOX](https://github
 | `scripts/fetch-traces` | Downloads public cellular traces | — |
 | `labs/srtla-capture` | Docker lab running upstream SRTLA to capture its behaviour | — |
 | `labs/codecs` | Measures decoding, encoding and composition on real video | — |
+| `labs/platforms` | Has ffmpeg and a real RTMP server judge what the studio sends, one of them going down | — |
 | `hardware/` | Enclosure and custom boards | — |
 | `docs/` | Architecture, testing strategy, decisions | — |
 

@@ -1,6 +1,6 @@
 [package]
 name = "h264-encoder"
-description = "H.264 encoder for the lab whose bitrate can change while it runs (libx264 through a C shim)"
+description = "H.264 encoding with libx264 through a C shim: for the lab, and for freewheel studio"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -14,7 +14,7 @@ path = "src/bin/lab_encoder.rs"
 bitrate-control = { path = "../bitrate-control" }
 
 # Calling libx264 needs `unsafe`: like `net-sys`, this crate is an exception to the workspace's
-# `unsafe_code = "forbid"`. Every block carries a `SAFETY:` comment. Lab only: never on the box.
+# `unsafe_code = "forbid"`. Every block carries a `SAFETY:` comment. Never on the box.
 [lints.rust]
 missing_docs = "warn"
 

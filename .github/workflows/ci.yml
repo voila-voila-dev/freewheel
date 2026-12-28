@@ -217,6 +217,23 @@ jobs:
             bench/transport-results.json
             .cache/transport-bench/
 
+  platforms:
+    # What the studio sends to YouTube and Twitch (M2 step 4), read back by ffmpeg and by a real
+    # RTMP server, one of the two being down for 5 min.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg libx264-dev shellcheck
+      - run: shellcheck labs/platforms/run.sh
+      - run: labs/platforms/run.sh
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: platforms
+          path: |
+            .cache/platforms/run/sent
+            .cache/platforms/run/*/log
+
   codec-bench:
     # What the studio's video would cost (M2 step 1): its decoders, libx264's presets,
     # a scene of four layers. On x64, like the server, and on ARM64. A measure, but for the last
