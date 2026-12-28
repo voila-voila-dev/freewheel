@@ -62,7 +62,8 @@ for scenario in "${scenarios[@]}"; do scenario_files+=("$lab/scenarios/$scenario
 { grep -ho 'mahimahi/[A-Za-z0-9.-]*' "${scenario_files[@]}" 2> /dev/null || true; } | sort -u | while read -r trace; do
 	if [ ! -s "$root/.cache/traces/$trace" ]; then
 		mkdir -p "$(dirname "$root/.cache/traces/$trace")"
-		curl -fsSL "$MAHIMAHI_TRACES/${trace#mahimahi/}" -o "$root/.cache/traces/$trace"
+		# GitHub answers 503 now and then: tried again for about 4 minutes.
+		curl -fsSL --retry 8 "$MAHIMAHI_TRACES/${trace#mahimahi/}" -o "$root/.cache/traces/$trace"
 	fi
 done
 mkdir -p "$root/.cache/traces"
