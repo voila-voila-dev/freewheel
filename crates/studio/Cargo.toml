@@ -1,0 +1,10 @@
+[package]
+name = "studio"
+description = "freewheel studio: scenes, what is on air and when, without a screen (docs/technical/studio.md)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true

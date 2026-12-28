@@ -1,0 +1,305 @@
+{
+	"version": 1,
+	"first": "camera",
+	"waiting": "back-soon",
+	"private": "private",
+	"scenes": [
+		{
+			"id": "camera",
+			"name": "Caméra",
+			"layers": [
+				{
+					"name": "Camera",
+					"source": {
+						"kind": "camera"
+					},
+					"placement": {
+						"x": 0,
+						"y": 0,
+						"width": 1920,
+						"height": 1080,
+						"rotationDegrees": 0,
+						"crop": {
+							"left": 0,
+							"top": 0,
+							"right": 0,
+							"bottom": 0
+						}
+					},
+					"visible": true,
+					"opacity": 1,
+					"volume": 1
+				}
+			],
+			"music": null
+		},
+		{
+			"id": "camera-info",
+			"name": "Camera + info",
+			"layers": [
+				{
+					"name": "Camera",
+					"source": {
+						"kind": "camera"
+					},
+					"placement": {
+						"x": 0,
+						"y": 0,
+						"width": 1920,
+						"height": 1080,
+						"rotationDegrees": 0,
+						"crop": {
+							"left": 12,
+							"top": 8,
+							"right": 12.5,
+							"bottom": 8
+						}
+					},
+					"visible": true,
+					"opacity": 1,
+					"volume": 0.8
+				},
+				{
+					"name": "Logo",
+					"source": {
+						"kind": "picture",
+						"file": "logo.png"
+					},
+					"placement": {
+						"x": 1600,
+						"y": 40,
+						"width": 280,
+						"height": 120,
+						"rotationDegrees": 0,
+						"crop": {
+							"left": 0,
+							"top": 0,
+							"right": 0,
+							"bottom": 0
+						}
+					},
+					"visible": true,
+					"opacity": 0.75,
+					"volume": 1
+				},
+				{
+					"name": "Time",
+					"source": {
+						"kind": "info",
+						"info": "time",
+						"size": 48,
+						"color": "#ffffff"
+					},
+					"placement": {
+						"x": 40,
+						"y": 960,
+						"width": 400,
+						"height": 80,
+						"rotationDegrees": 0,
+						"crop": {
+							"left": 0,
+							"top": 0,
+							"right": 0,
+							"bottom": 0
+						}
+					},
+					"visible": true,
+					"opacity": 1,
+					"volume": 1
+				},
+				{
+					"name": "Distance",
+					"source": {
+						"kind": "info",
+						"info": "distance",
+						"size": 48,
+						"color": "#ffffff"
+					},
+					"placement": {
+						"x": 480,
+						"y": 960,
+						"width": 400,
+						"height": 80,
+						"rotationDegrees": 0,
+						"crop": {
+							"left": 0,
+							"top": 0,
+							"right": 0,
+							"bottom": 0
+						}
+					},
+					"visible": true,
+					"opacity": 1,
+					"volume": 1
+				},
+				{
+					"name": "Speed",
+					"source": {
+						"kind": "info",
+						"info": "speed",
+						"size": 48.5,
+						"color": "#ffcc00"
+					},
+					"placement": {
+						"x": 920,
+						"y": 960,
+						"width": 400,
+						"height": 80,
+						"rotationDegrees": 0,
+						"crop": {
+							"left": 0,
+							"top": 0,
+							"right": 0,
+							"bottom": 0
+						}
+					},
+					"visible": true,
+					"opacity": 1,
+					"volume": 1
+				},
+				{
+					"name": "Sentence",
+					"source": {
+						"kind": "text",
+						"text": "Hello \"from\" the\nroad \\ é 🚲",
+						"size": 36,
+						"color": "#0a0b0c"
+					},
+					"placement": {
+						"x": -20,
+						"y": 20,
+						"width": 900,
+						"height": 60,
+						"rotationDegrees": -7.5,
+						"crop": {
+							"left": 0,
+							"top": 0,
+							"right": 0,
+							"bottom": 0
+						}
+					},
+					"visible": false,
+					"opacity": 1,
+					"volume": 1
+				}
+			],
+			"music": null
+		},
+		{
+			"id": "picture-in-picture",
+			"name": "Two at once",
+			"layers": [
+				{
+					"name": "Behind",
+					"source": {
+						"kind": "color",
+						"color": "#102030"
+					},
+					"placement": {
+						"x": 0,
+						"y": 0,
+						"width": 1920,
+						"height": 1080,
+						"rotationDegrees": 0,
+						"crop": {
+							"left": 0,
+							"top": 0,
+							"right": 0,
+							"bottom": 0
+						}
+					},
+					"visible": true,
+					"opacity": 1,
+					"volume": 1
+				},
+				{
+					"name": "Camera + info",
+					"source": {
+						"kind": "scene",
+						"scene": "camera-info"
+					},
+					"placement": {
+						"x": 480,
+						"y": 270,
+						"width": 960,
+						"height": 540,
+						"rotationDegrees": 0,
+						"crop": {
+							"left": 0,
+							"top": 0,
+							"right": 0,
+							"bottom": 0
+						}
+					},
+					"visible": true,
+					"opacity": 1,
+					"volume": 1
+				}
+			],
+			"music": null
+		},
+		{
+			"id": "back-soon",
+			"name": "Back soon",
+			"layers": [
+				{
+					"name": "Loop",
+					"source": {
+						"kind": "video",
+						"file": "road.mp4"
+					},
+					"placement": {
+						"x": 0,
+						"y": 0,
+						"width": 1920,
+						"height": 1080,
+						"rotationDegrees": 0,
+						"crop": {
+							"left": 0,
+							"top": 0,
+							"right": 0,
+							"bottom": 0
+						}
+					},
+					"visible": true,
+					"opacity": 1,
+					"volume": 0
+				}
+			],
+			"music": {
+				"file": "waiting.flac",
+				"volume": 0.5
+			}
+		},
+		{
+			"id": "private",
+			"name": "Private",
+			"layers": [
+				{
+					"name": "Black",
+					"source": {
+						"kind": "color",
+						"color": "#000000"
+					},
+					"placement": {
+						"x": 0,
+						"y": 0,
+						"width": 1920,
+						"height": 1080,
+						"rotationDegrees": 0,
+						"crop": {
+							"left": 0,
+							"top": 0,
+							"right": 0,
+							"bottom": 0
+						}
+					},
+					"visible": true,
+					"opacity": 1,
+					"volume": 1
+				}
+			],
+			"music": null
+		}
+	]
+}
