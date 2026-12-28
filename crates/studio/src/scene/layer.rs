@@ -24,7 +24,7 @@ impl Layer {
     /// The largest [`volume`](Self::volume): about +12 dB.
     pub const LOUDEST: f64 = 4.0;
 
-    pub(super) fn read(mut fields: Fields) -> Result<Self, JsonError> {
+    pub(crate) fn read(mut fields: Fields) -> Result<Self, JsonError> {
         let layer = Self {
             name: fields.text("name")?,
             source: Source::read(fields.object("source")?)?,
@@ -37,7 +37,7 @@ impl Layer {
         Ok(layer)
     }
 
-    pub(super) fn to_json(&self) -> Json {
+    pub(crate) fn to_json(&self) -> Json {
         Json::object([
             ("name", Json::text(&self.name)),
             ("source", self.source.to_json()),

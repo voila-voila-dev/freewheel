@@ -1,12 +1,13 @@
 import { Schema } from "effect";
-import { SceneId } from "#studio/value-objects/scene-id.ts";
+import { Id } from "#studio/value-objects/id.ts";
 
 const MOST_PIXELS = 16_384;
 const LARGEST_LETTERS = 1024;
 const LONGEST_TEXT_BYTES = 4096;
+const MOST_DECIMALS = 3;
 const LOUDEST = 4;
 
-const between = (minimum: number, maximum: number) =>
+export const between = (minimum: number, maximum: number) =>
 	Schema.Number.check(Schema.isBetween({ minimum, maximum }));
 
 /** `#rrggbb`. */
@@ -20,6 +21,15 @@ export const MediaFile = Schema.String.check(
 /** 0 silent, 1 as it comes, 4 at most (about +12 dB). */
 export const Volume = between(0, LOUDEST);
 
+/** 4096 bytes at most. */
+export const ShortText = Schema.String.check(
+	Schema.makeFilter(
+		(text) =>
+			new TextEncoder().encode(text).length <= LONGEST_TEXT_BYTES ||
+			"is too long",
+	),
+);
+
 const lettering = {
 	size: between(1, LARGEST_LETTERS),
 	color: Color,
@@ -27,27 +37,28 @@ const lettering = {
 
 /** What a layer shows. */
 export const Source = Schema.Union([
-	Schema.Struct({ kind: Schema.Literal("camera") }),
+	Schema.Struct({ kind: Schema.Literal("camera"), camera: Id }),
 	Schema.Struct({ kind: Schema.Literal("picture"), file: MediaFile }),
+	/** The picture whose file a value names. */
+	Schema.Struct({ kind: Schema.Literal("valuePicture"), value: Id }),
 	Schema.Struct({ kind: Schema.Literal("video"), file: MediaFile }),
 	Schema.Struct({
 		kind: Schema.Literal("text"),
-		text: Schema.String.check(
-			Schema.makeFilter(
-				(text) =>
-					new TextEncoder().encode(text).length <= LONGEST_TEXT_BYTES ||
-					"is too long",
-			),
-		),
+		text: ShortText,
 		...lettering,
 	}),
 	Schema.Struct({
-		kind: Schema.Literal("info"),
-		info: Schema.Literals(["time", "distance", "speed"]),
+		kind: Schema.Literal("value"),
+		value: Id,
+		before: ShortText,
+		after: ShortText,
+		decimals: Schema.Int.check(
+			Schema.isBetween({ minimum: 0, maximum: MOST_DECIMALS }),
+		),
 		...lettering,
 	}),
 	Schema.Struct({ kind: Schema.Literal("color"), color: Color }),
-	Schema.Struct({ kind: Schema.Literal("scene"), scene: SceneId }),
+	Schema.Struct({ kind: Schema.Literal("scene"), scene: Id }),
 ]);
 
 export type Source = typeof Source.Type;
@@ -56,7 +67,7 @@ const Offset = between(-MOST_PIXELS, MOST_PIXELS);
 const Length = between(1, MOST_PIXELS);
 const Cut = between(0, MOST_PIXELS);
 
-/** Where a layer goes, in the canvas's pixels; the crop is in the source's. */
+/** Where a layer goes, in its scene's pixels; the crop is in the source's. */
 export const Placement = Schema.Struct({
 	x: Offset,
 	y: Offset,

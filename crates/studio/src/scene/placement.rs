@@ -5,7 +5,7 @@ use crate::json::{Fields, Json, JsonError};
 /// The farthest a layer goes from the picture's top left corner, and the largest it gets, in pixels.
 pub const MOST_PIXELS: f64 = 16_384.0;
 
-/// A layer's place, in the canvas's pixels.
+/// A layer's place, in its scene's pixels.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Placement {
     /// From the left edge to the layer's.

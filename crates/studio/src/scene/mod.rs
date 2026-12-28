@@ -1,22 +1,22 @@
 //! What viewers can be shown: scenes, each a list of layers, as in OBS Studio.
 //!
 //! The format is ours. It holds what an OBS scene says of a layer, so that importing one will need no
-//! change of format; what the studio does not draw yet is told by [`SceneCollection::not_drawn_yet`].
-//! Its schema for TypeScript is `packages/domain/src/studio/`; both read
-//! `packages/domain/fixtures/scenes-every-field.json`.
+//! change of format; what the studio does not draw yet is told by
+//! [`Show::not_drawn_yet`](crate::show::Show::not_drawn_yet).
 
 mod color;
 mod layer;
+mod media_file;
+mod one_scene;
 mod placement;
-mod scene_collection;
-mod scene_id;
-mod single_scene;
 mod source;
 
 pub use color::Color;
 pub use layer::Layer;
+pub use media_file::MediaFile;
+pub use one_scene::{Music, Scene};
 pub use placement::{Crop, MOST_PIXELS, Placement};
-pub use scene_collection::{FORMAT_VERSION, SceneCollection};
-pub use scene_id::SceneId;
-pub use single_scene::{Music, Scene};
-pub use source::{Info, Lettering, Source};
+pub use source::{Lettering, Source, ValueText};
+
+pub(crate) use media_file::FILE_RULE;
+pub(crate) use source::LONGEST_TEXT_BYTES;

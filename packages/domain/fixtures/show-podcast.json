@@ -1,0 +1,518 @@
+{
+	"version": 1,
+	"picturesPerSecond": 25,
+	"live": {
+		"startsWithACamera": false,
+		"endsAfterSecondsWithoutCamera": null
+	},
+	"cameras": [
+		{
+			"id": "table",
+			"name": "Table",
+			"inputs": ["table"]
+		},
+		{
+			"id": "guest-1",
+			"name": "Guest 1",
+			"inputs": ["guest-1"]
+		},
+		{
+			"id": "guest-2",
+			"name": "Guest 2",
+			"inputs": ["guest-2"]
+		}
+	],
+	"values": [
+		{
+			"id": "subject",
+			"name": "Subject",
+			"kind": "text",
+			"start": "Welcome"
+		},
+		{
+			"id": "guest",
+			"name": "Guest",
+			"kind": "text",
+			"start": ""
+		},
+		{
+			"id": "guest-name",
+			"name": "Guest's name",
+			"kind": "text",
+			"start": ""
+		}
+	],
+	"lists": [
+		{
+			"id": "guests",
+			"name": "Guests",
+			"entries": [
+				{
+					"id": "1",
+					"name": "Camille",
+					"values": {
+						"guest-name": "Camille"
+					}
+				},
+				{
+					"id": "2",
+					"name": "Noa",
+					"values": {
+						"guest-name": "Noa"
+					}
+				}
+			]
+		}
+	],
+	"scenes": [
+		{
+			"id": "table",
+			"name": "Table",
+			"width": 1920,
+			"height": 1080,
+			"layers": [
+				{
+					"name": "Table",
+					"source": {
+						"kind": "camera",
+						"camera": "table"
+					},
+					"placement": {
+						"x": 0,
+						"y": 0,
+						"width": 1920,
+						"height": 1080,
+						"rotationDegrees": 0,
+						"crop": {
+							"left": 0,
+							"top": 0,
+							"right": 0,
+							"bottom": 0
+						}
+					},
+					"visible": true,
+					"opacity": 1,
+					"volume": 1
+				},
+				{
+					"name": "Subject",
+					"source": {
+						"kind": "value",
+						"value": "subject",
+						"before": "",
+						"after": "",
+						"decimals": 0,
+						"size": 56,
+						"color": "#ffffff"
+					},
+					"placement": {
+						"x": 80,
+						"y": 960,
+						"width": 1760,
+						"height": 80,
+						"rotationDegrees": 0,
+						"crop": {
+							"left": 0,
+							"top": 0,
+							"right": 0,
+							"bottom": 0
+						}
+					},
+					"visible": true,
+					"opacity": 1,
+					"volume": 1
+				}
+			],
+			"music": null
+		},
+		{
+			"id": "guest-1",
+			"name": "Guest 1",
+			"width": 1920,
+			"height": 1080,
+			"layers": [
+				{
+					"name": "Guest 1",
+					"source": {
+						"kind": "camera",
+						"camera": "guest-1"
+					},
+					"placement": {
+						"x": 0,
+						"y": 0,
+						"width": 1920,
+						"height": 1080,
+						"rotationDegrees": 0,
+						"crop": {
+							"left": 0,
+							"top": 0,
+							"right": 0,
+							"bottom": 0
+						}
+					},
+					"visible": true,
+					"opacity": 1,
+					"volume": 1
+				},
+				{
+					"name": "Name",
+					"source": {
+						"kind": "value",
+						"value": "guest-name",
+						"before": "",
+						"after": "",
+						"decimals": 0,
+						"size": 56,
+						"color": "#ffffff"
+					},
+					"placement": {
+						"x": 80,
+						"y": 960,
+						"width": 1760,
+						"height": 80,
+						"rotationDegrees": 0,
+						"crop": {
+							"left": 0,
+							"top": 0,
+							"right": 0,
+							"bottom": 0
+						}
+					},
+					"visible": true,
+					"opacity": 1,
+					"volume": 1
+				}
+			],
+			"music": null
+		},
+		{
+			"id": "guest-2",
+			"name": "Guest 2",
+			"width": 1920,
+			"height": 1080,
+			"layers": [
+				{
+					"name": "Guest 2",
+					"source": {
+						"kind": "camera",
+						"camera": "guest-2"
+					},
+					"placement": {
+						"x": 0,
+						"y": 0,
+						"width": 1920,
+						"height": 1080,
+						"rotationDegrees": 0,
+						"crop": {
+							"left": 0,
+							"top": 0,
+							"right": 0,
+							"bottom": 0
+						}
+					},
+					"visible": true,
+					"opacity": 1,
+					"volume": 1
+				},
+				{
+					"name": "Name",
+					"source": {
+						"kind": "value",
+						"value": "guest-name",
+						"before": "",
+						"after": "",
+						"decimals": 0,
+						"size": 56,
+						"color": "#ffffff"
+					},
+					"placement": {
+						"x": 80,
+						"y": 960,
+						"width": 1760,
+						"height": 80,
+						"rotationDegrees": 0,
+						"crop": {
+							"left": 0,
+							"top": 0,
+							"right": 0,
+							"bottom": 0
+						}
+					},
+					"visible": true,
+					"opacity": 1,
+					"volume": 1
+				}
+			],
+			"music": null
+		},
+		{
+			"id": "both",
+			"name": "Both guests",
+			"width": 1920,
+			"height": 1080,
+			"layers": [
+				{
+					"name": "guest-1",
+					"source": {
+						"kind": "camera",
+						"camera": "guest-1"
+					},
+					"placement": {
+						"x": 0,
+						"y": 270,
+						"width": 960,
+						"height": 540,
+						"rotationDegrees": 0,
+						"crop": {
+							"left": 0,
+							"top": 0,
+							"right": 0,
+							"bottom": 0
+						}
+					},
+					"visible": true,
+					"opacity": 1,
+					"volume": 1
+				},
+				{
+					"name": "guest-2",
+					"source": {
+						"kind": "camera",
+						"camera": "guest-2"
+					},
+					"placement": {
+						"x": 960,
+						"y": 270,
+						"width": 960,
+						"height": 540,
+						"rotationDegrees": 0,
+						"crop": {
+							"left": 0,
+							"top": 0,
+							"right": 0,
+							"bottom": 0
+						}
+					},
+					"visible": true,
+					"opacity": 1,
+					"volume": 1
+				}
+			],
+			"music": null
+		},
+		{
+			"id": "break",
+			"name": "Break",
+			"width": 1920,
+			"height": 1080,
+			"layers": [
+				{
+					"name": "Behind",
+					"source": {
+						"kind": "color",
+						"color": "#2b1a3d"
+					},
+					"placement": {
+						"x": 0,
+						"y": 0,
+						"width": 1920,
+						"height": 1080,
+						"rotationDegrees": 0,
+						"crop": {
+							"left": 0,
+							"top": 0,
+							"right": 0,
+							"bottom": 0
+						}
+					},
+					"visible": true,
+					"opacity": 1,
+					"volume": 1
+				},
+				{
+					"name": "Subject",
+					"source": {
+						"kind": "value",
+						"value": "subject",
+						"before": "",
+						"after": "",
+						"decimals": 0,
+						"size": 96,
+						"color": "#ffffff"
+					},
+					"placement": {
+						"x": 200,
+						"y": 460,
+						"width": 1520,
+						"height": 160,
+						"rotationDegrees": 0,
+						"crop": {
+							"left": 0,
+							"top": 0,
+							"right": 0,
+							"bottom": 0
+						}
+					},
+					"visible": true,
+					"opacity": 1,
+					"volume": 1
+				}
+			],
+			"music": {
+				"file": "break.flac",
+				"volume": 0.6
+			}
+		},
+		{
+			"id": "private",
+			"name": "Private",
+			"width": 1920,
+			"height": 1080,
+			"layers": [
+				{
+					"name": "Black",
+					"source": {
+						"kind": "color",
+						"color": "#000000"
+					},
+					"placement": {
+						"x": 0,
+						"y": 0,
+						"width": 1920,
+						"height": 1080,
+						"rotationDegrees": 0,
+						"crop": {
+							"left": 0,
+							"top": 0,
+							"right": 0,
+							"bottom": 0
+						}
+					},
+					"visible": true,
+					"opacity": 1,
+					"volume": 1
+				}
+			],
+			"music": null
+		}
+	],
+	"outputs": [
+		{
+			"id": "stream",
+			"name": "Stream",
+			"width": 1920,
+			"height": 1080,
+			"volume": 1,
+			"scenes": {
+				"kind": "own",
+				"first": "table",
+				"waiting": "break",
+				"private": "private"
+			}
+		},
+		{
+			"id": "recording",
+			"name": "Recording",
+			"width": 1920,
+			"height": 1080,
+			"volume": 1,
+			"scenes": {
+				"kind": "own",
+				"first": "both",
+				"waiting": "break",
+				"private": "private"
+			}
+		}
+	],
+	"events": [
+		{
+			"id": "guest-1-speaks",
+			"name": "Guest 1 speaks",
+			"details": [
+				{
+					"value": "guest",
+					"list": "guests"
+				}
+			]
+		},
+		{
+			"id": "guest-2-speaks",
+			"name": "Guest 2 speaks",
+			"details": [
+				{
+					"value": "guest",
+					"list": "guests"
+				}
+			]
+		},
+		{
+			"id": "new-subject",
+			"name": "New subject",
+			"details": [
+				{
+					"value": "subject",
+					"list": null
+				}
+			]
+		}
+	],
+	"cues": [
+		{
+			"id": "show-guest-1",
+			"name": "Close shot of guest 1",
+			"event": "guest-1-speaks",
+			"priority": 1,
+			"lastsSeconds": 4,
+			"tooLateAfterSeconds": 1,
+			"changes": [],
+			"views": [
+				{
+					"output": "stream",
+					"scene": "guest-1",
+					"sound": null
+				}
+			]
+		},
+		{
+			"id": "show-guest-2",
+			"name": "Close shot of guest 2",
+			"event": "guest-2-speaks",
+			"priority": 1,
+			"lastsSeconds": 4,
+			"tooLateAfterSeconds": 1,
+			"changes": [],
+			"views": [
+				{
+					"output": "stream",
+					"scene": "guest-2",
+					"sound": null
+				}
+			]
+		},
+		{
+			"id": "new-subject",
+			"name": "New subject",
+			"event": "new-subject",
+			"priority": 5,
+			"lastsSeconds": 3,
+			"tooLateAfterSeconds": 30,
+			"changes": [
+				{
+					"kind": "keep",
+					"value": "subject"
+				}
+			],
+			"views": [
+				{
+					"output": "stream",
+					"scene": null,
+					"sound": {
+						"value": null,
+						"file": "chime.flac",
+						"volume": 0.8
+					}
+				}
+			]
+		}
+	]
+}
