@@ -1,5 +1,5 @@
-//! What freewheel studio could decode with, and what composing a picture costs, measured before
-//! anything is chosen (`docs/technical/plans/m2.md`, step 1). `labs/codecs/bench.sh` runs it. A lab
+//! What decoding costs freewheel studio, and what composing a picture does, measured before it is
+//! built (`docs/technical/plans/m2.md`, step 1). `labs/codecs/bench.sh` runs it. A lab
 //! tool: the studio never links it.
 
 mod access_units;

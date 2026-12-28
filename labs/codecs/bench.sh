@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # What the studio's video would cost on this machine (docs/technical/plans/m2.md, step 1):
 #   bench.sh [damage seeds, 200 by default]
-# 1. each candidate decoder on H.265 and H.264 1080p30 as a box sends them, against ffmpeg's pictures;
+# 1. each decoder (crates/codec-bench) on H.265 and H.264 1080p30 as a box sends them, against ffmpeg's pictures;
 # 2. the same decoders on damaged streams: crashes, hangs, and whether the next keyframe repairs;
 # 3. libx264's presets at the studio's bitrate;
 # 4. a scene of four layers.
 # Needs ffmpeg (with libx264 and libx265), x264, curl and GNU time. Everything stays in .cache/codecs/.
-# It measures and judges nothing: a candidate that fails is a result, written in the report.
+# It measures and judges nothing: a decoder that fails is a result, written in the report.
 set -euo pipefail
 
 SEEDS=${1:-200}
@@ -50,7 +50,7 @@ reference() {
 }
 
 decoders_of() {
-	if [ "$1" = h265 ]; then echo rusty_h265 libde265; else echo rusty_h264 openh264; fi
+	if [ "$1" = h265 ]; then echo rusty_h265; else echo rusty_h264; fi
 }
 
 # field <name> <line>: the value of name=value.

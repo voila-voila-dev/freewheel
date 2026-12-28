@@ -24,6 +24,7 @@ live studio. Written from scratch, wire-compatible with [BELABOX](https://github
 | `crates/bonding-sender` | Bonding sender for the box: our transport (`freewheel-sender`) and SRTLA compatibility mode (pure state machine + one-thread UDP server) | `srtla_send` |
 | `crates/freewheel-noise` | Our transport's cryptography, from audited crates: Noise handshake, sealed packets, replay window, keys | — |
 | `crates/h264-encoder` | H.264 encoder for the lab whose bitrate changes while it runs (libx264) | — |
+| `crates/codec-bench` | What the studio's video costs: decoders, composition (M2 step 1, lab only) | — |
 | `crates/net-sys` | The few C calls std lacks (`poll`, `setsockopt`, `signal`), behind safe wrappers | — |
 | `crates/bitrate-control` | Adaptive bitrate controller, pure | `belacoder` |
 | `crates/alloc-counter` | Counts allocations in tests, to prove hot paths allocate nothing | — |
@@ -39,6 +40,7 @@ live studio. Written from scratch, wire-compatible with [BELABOX](https://github
 | `scripts/bench` | Measures and gates performance | — |
 | `scripts/fetch-traces` | Downloads public cellular traces | — |
 | `labs/srtla-capture` | Docker lab running upstream SRTLA to capture its behaviour | — |
+| `labs/codecs` | Measures decoding, encoding and composition on real video | — |
 | `hardware/` | Enclosure and custom boards | — |
 | `docs/` | Architecture, testing strategy, decisions | — |
 

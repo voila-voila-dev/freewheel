@@ -1,4 +1,4 @@
-//! What every candidate decoder does.
+//! What every decoder does.
 
 use crate::Picture;
 
