@@ -74,6 +74,20 @@ watch_recording_copy() {
 	mark "recording $sender drain over"
 }
 
+# compare_recording <s>: writes how much of stream s's recording the server has into
+# <scenario>.recording. The server renames a copy once, when it is whole, which may fall between
+# listing it and reading it (CI 52249124719: a delivered recording read as 0 bytes). A copy no
+# longer there is looked for again; one rename can spoil one look only.
+compare_recording() {
+	local copy look
+	for look in first second; do
+		copy=$(recording_copy)
+		"$RECORDING_CHECK" "$(recording_path "$1")" "$copy" > "$OUT/$SCENARIO.recording" || true
+		if [ -e "$copy" ]; then return; fi
+		mark "recording $1: no copy to read at the $look look"
+	done
+}
+
 # finish_recording: waits for the watchers (the links stay up meanwhile), then writes
 # <scenario>.recording for stream 1 and removes both files.
 finish_recording() {
@@ -81,7 +95,7 @@ finish_recording() {
 	local watcher
 	for watcher in "${RECORDING_WATCHERS[@]}"; do wait "$watcher" || true; done
 	if [ -f "$(recording_path 1)" ]; then
-		"$RECORDING_CHECK" "$(recording_path 1)" "$(recording_copy)" > "$OUT/$SCENARIO.recording" || true
+		compare_recording 1
 		mark "recording 1 compared: $(cat "$OUT/$SCENARIO.recording")"
 	fi
 	rm -rf "$RECORDINGS_PREFIX".* "$RECORDING_COPY_DIR"
