@@ -38,6 +38,17 @@ fn a_list_counts_once_two_reads_agree_or_its_writer_says_so() {
 }
 
 #[test]
+fn an_empty_first_list_may_be_one_not_written_yet() {
+    let mut changes = SourceListChanges::default();
+    assert_eq!(changes.on_read(vec![], false), None, "just created?");
+    assert_eq!(changes.on_read(vec![A], false), Some(vec![A]), "it was");
+
+    let mut changes = SourceListChanges::default();
+    assert_eq!(changes.on_read(vec![], false), None);
+    assert_eq!(changes.on_read(vec![], false), Some(vec![]), "no link");
+}
+
+#[test]
 fn a_silent_address_gives_way_to_the_next_one() {
     let at = |last: u8| SocketAddrV4::new(Ipv4Addr::new(192, 0, 2, last), 5_000);
     assert_eq!(next_address(at(1), &[at(1)]), None);

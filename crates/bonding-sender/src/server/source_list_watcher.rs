@@ -13,7 +13,8 @@ use super::source_list::read_source_list;
 pub const SOURCE_LIST_PERIOD: Duration = Duration::from_secs(1);
 
 /// Decides when a list that was read again counts: once two reads in a row agree, since a read may
-/// fall while the file is being written; at once when whoever wrote it says so.
+/// fall while the file is being written; at once when whoever wrote it says so, or for the first one
+/// that names a link: the box must not wait to go live, and what is missing from it follows.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct SourceListChanges {
     known: Option<Vec<Ipv4Addr>>,
@@ -23,7 +24,8 @@ pub struct SourceListChanges {
 impl SourceListChanges {
     /// The list just read, `announced` if its writer says it is whole: the new list, if it is one.
     pub fn on_read(&mut self, list: Vec<Ipv4Addr>, announced: bool) -> Option<Vec<Ipv4Addr>> {
-        let agrees = announced || self.known.is_none() || self.seen.as_ref() == Some(&list);
+        let first = self.known.is_none() && !list.is_empty();
+        let agrees = announced || first || self.seen.as_ref() == Some(&list);
         self.seen = Some(list.clone());
         if !agrees || self.known.as_ref() == Some(&list) {
             return None;
