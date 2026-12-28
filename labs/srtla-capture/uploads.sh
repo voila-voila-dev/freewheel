@@ -25,7 +25,7 @@ for scenario in "${scenarios[@]}"; do
 	if [ "$verdict" != OK ]; then
 		failed=1
 		grep -v " netem " "$out/$scenario.marks" | tail -n 30 || true
-		tail -n 40 "$out/$scenario.sender.1.log" "$out/$scenario.receiver.log" "$out/runs/$scenario.log" || true
+		tail -n 40 "$out/$scenario.sender.1.log" "$out/$scenario.receiver.log" "$out/runs/$scenario.log" 2>&1 || true
 	fi
 done
 exit "$failed"

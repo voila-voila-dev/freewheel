@@ -14,6 +14,10 @@ path = "src/main.rs"
 name = "freewheel-sender"
 path = "src/bin/freewheel_sender.rs"
 
+[[bin]]
+name = "freewheel-upload-status"
+path = "src/bin/freewheel_upload_status.rs"
+
 [dependencies]
 bitrate-control = { path = "../bitrate-control" }
 bonding-protocol = { path = "../bonding-protocol" }

@@ -100,6 +100,8 @@ FREEWHEEL_REPLAY_WINDOW_PACKETS=${FREEWHEEL_REPLAY_WINDOW_PACKETS:-}
 
 # make_keys: the run's keys, once (the receiver and every sender share $KEYS_DIR).
 make_keys() {
+	# start_sender calls this: its own $sender must not change.
+	local sender
 	if [ -s "$KEYS_DIR/authorized" ]; then return; fi
 	mkdir -p "$KEYS_DIR"
 	"$KEYGEN" --force "$KEYS_DIR/server.key" > /dev/null
