@@ -11,6 +11,7 @@ mod link_activity;
 mod link_handle;
 mod link_status;
 mod packet_log;
+mod safe_recording;
 mod sender;
 mod sender_event;
 mod sender_io;
@@ -24,6 +25,7 @@ pub use limits::{
 };
 pub use link_handle::LinkHandle;
 pub use link_status::LinkStatus;
+pub use safe_recording::SafeRecording;
 pub use sender::Sender;
 pub use sender_event::SenderEvent;
 pub use sender_io::{IoFailure, SenderIo};

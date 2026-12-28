@@ -1,11 +1,13 @@
 //! One sender's session: its links and its SRT socket.
 
-use bonding_protocol::freewheel::{LinkId, SessionId};
+use bonding_protocol::freewheel::{LinkId, RecordingId, SessionId};
 
 use super::limits::MAX_LINKS_PER_SESSION;
 use super::link::Link;
+use super::open_recording::OpenRecording;
 use super::recent_chunks::RecentChunks;
 use super::session_security::SessionSecurity;
+use crate::recording::RecordingKey;
 use crate::srtla::GroupHandle;
 
 /// One sender's stream and the links carrying it.
@@ -23,6 +25,8 @@ pub struct Session {
     pub(crate) empty_since_us: u64,
     /// The recording chunks it received last, for its ACKs (empty without a recording).
     pub(crate) recent_chunks: RecentChunks,
+    /// The recordings the box opened, latest last.
+    pub(crate) recordings: Vec<OpenRecording>,
     /// Encrypted: its handshake and keys (`None` in clear).
     pub(crate) security: Option<Box<SessionSecurity>>,
 }
@@ -45,7 +49,16 @@ impl Session {
             next_sequence: 0,
             empty_since_us: now_us,
             recent_chunks: RecentChunks::new(acknowledged_ranges),
+            recordings: Vec::new(),
             security: None,
+        }
+    }
+
+    /// Where the copy of its recording `id` is kept: under the box's key, once proven.
+    pub(crate) fn recording_key(&self, id: RecordingId) -> RecordingKey {
+        RecordingKey {
+            owner: self.security.as_ref().map(|security| security.box_key),
+            id,
         }
     }
 

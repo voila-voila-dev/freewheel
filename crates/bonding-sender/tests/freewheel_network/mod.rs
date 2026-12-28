@@ -4,16 +4,18 @@
 #![allow(dead_code)]
 
 use std::cmp::Reverse;
-use std::collections::BinaryHeap;
+use std::collections::{BinaryHeap, VecDeque};
 use std::net::{Ipv4Addr, SocketAddrV4};
 
 use bitrate_control::CapacityReport;
+use bonding_protocol::freewheel::RecordingId;
 use bonding_receiver::freewheel::RecordingSettings as ReceiverRecordingSettings;
 use bonding_receiver::freewheel::{
     GroupHandle, IoFailure as ReceiverIoFailure, Receiver, ReceiverIo,
 };
+use bonding_receiver::recording::{MemoryDisk, RecordingKey, RecordingStore, StoredRecording};
 use bonding_sender::freewheel::{
-    IoFailure, LinkHandle, ProbeTarget, RecordingSettings, Sender, SenderIo,
+    IoFailure, LinkHandle, ProbeTarget, RecordingSettings, SafeRecording, Sender, SenderIo,
 };
 use freewheel_noise::{AuthorizedKeys, BoxKeys, Cipher, KeyPair, ServerKeys};
 
@@ -25,6 +27,8 @@ pub const SRT_PACKET_BYTES: usize = 1_316;
 const TICK_US: u64 = 1_000;
 /// Capacity reports, once probing is on: as often as `freewheel-sender` sends them.
 const REPORT_PERIOD_US: u64 = 100_000;
+/// The server makes what it wrote safe this often, as its writer thread does.
+const DISK_SYNC_PERIOD_US: u64 = 1_000_000;
 const BITS_PER_BYTE: u64 = 8;
 const MICROSECONDS_PER_SECOND: u64 = 1_000_000;
 const FNV_OFFSET_BASIS: u64 = 0xCBF2_9CE4_8422_2325;
@@ -78,6 +82,8 @@ struct SenderSide {
     to_caller: u64,
     /// The recording the box uploads, once there is one.
     recording: Option<Vec<u8>>,
+    /// Its id, repeated; a new one is the next number.
+    recording_id: u8,
 }
 
 impl SenderIo for SenderSide {
@@ -98,10 +104,15 @@ impl SenderIo for SenderSide {
         self.to_caller += 1;
         Ok(())
     }
-    fn recording_bytes(&mut self) -> Option<u64> {
-        self.recording
-            .as_ref()
-            .map(|recording| recording.len() as u64)
+    fn recording(&mut self) -> Option<SafeRecording> {
+        self.recording.as_ref().map(|recording| SafeRecording {
+            id: RecordingId::from_bytes([self.recording_id; RecordingId::LEN]),
+            bytes: recording.len() as u64,
+            finished: false,
+        })
+    }
+    fn renew_recording_id(&mut self) {
+        self.recording_id += 1;
     }
     fn read_recording(&mut self, offset: u64, out: &mut [u8]) -> Result<(), IoFailure> {
         let start = usize::try_from(offset).map_err(|_| IoFailure)?;
@@ -123,8 +134,13 @@ struct ReceiverSide {
     now_us: u64,
     sent_at_us: Vec<u64>,
     group: Option<GroupHandle>,
-    /// The server's copy of the recording, once there is one.
-    copy: Option<Vec<u8>>,
+    /// The recordings the server keeps, on a disk in memory.
+    store: Option<RecordingStore<MemoryDisk>>,
+    answers: VecDeque<StoredRecording>,
+    /// Bytes of recordings that arrived, those it had included.
+    recording_bytes_received: u64,
+    /// Times the server started again: its randomness changes with it.
+    restarts: u8,
 }
 
 impl ReceiverIo for ReceiverSide {
@@ -157,23 +173,33 @@ impl ReceiverIo for ReceiverSide {
     }
     fn close_srt(&mut self, _: GroupHandle) {}
     fn fill_random(&mut self, bytes: &mut [u8]) -> Result<(), ReceiverIoFailure> {
-        bytes.fill(7);
+        bytes.fill(7 + self.restarts);
         Ok(())
     }
     fn write_recording(
         &mut self,
-        _: u64,
+        key: RecordingKey,
         offset: u64,
         bytes: &[u8],
     ) -> Result<(), ReceiverIoFailure> {
-        let copy = self.copy.as_mut().ok_or(ReceiverIoFailure)?;
-        let start = usize::try_from(offset).map_err(|_| ReceiverIoFailure)?;
-        let end = start + bytes.len();
-        if copy.len() < end {
-            copy.resize(end, 0);
-        }
-        copy[start..end].copy_from_slice(bytes);
+        self.recording_bytes_received += bytes.len() as u64;
+        // As the real server: taken once queued, whatever the disk then says.
+        let store = self.store.as_mut().ok_or(ReceiverIoFailure)?;
+        let _ = store.write(self.now_us, key, offset, bytes);
         Ok(())
+    }
+    fn open_recording(
+        &mut self,
+        key: RecordingKey,
+        ended_bytes: Option<u64>,
+    ) -> Result<(), ReceiverIoFailure> {
+        let store = self.store.as_mut().ok_or(ReceiverIoFailure)?;
+        self.answers
+            .push_back(store.open(self.now_us, key, ended_bytes));
+        Ok(())
+    }
+    fn next_stored_recording(&mut self) -> Option<StoredRecording> {
+        self.answers.pop_front()
     }
 }
 
@@ -195,8 +221,12 @@ pub struct Network {
     next_report_us: u64,
     /// FNV-1a over every datagram either side sent, with when and on which link.
     wire_digest: u64,
-    /// The server's keys once encrypted, to restart the receiver with them.
+    /// Each side's keys once encrypted, to restart it with them.
+    box_keys: Option<BoxKeys>,
     server_keys: Option<ServerKeys>,
+    /// The upload's settings once enabled, to restart either side with them.
+    recording_settings: Option<RecordingSettings>,
+    next_disk_sync_us: u64,
     /// Datagrams the receiver got, with their link, once [`capture_uplink`](Self::capture_uplink)
     /// is on.
     captured: Option<Vec<(usize, Vec<u8>)>>,
@@ -253,7 +283,10 @@ impl Network {
             reports: None,
             next_report_us: 0,
             wire_digest: FNV_OFFSET_BASIS,
+            box_keys: None,
             server_keys: None,
+            recording_settings: None,
+            next_disk_sync_us: DISK_SYNC_PERIOD_US,
             captured: None,
         }
     }
@@ -281,17 +314,88 @@ impl Network {
 
     /// Encrypts both sides with these keys (before anything runs).
     pub fn enable_encryption_with(&mut self, box_keys: BoxKeys, server_keys: ServerKeys) {
+        self.box_keys = Some(box_keys.clone());
         self.sender.enable_encryption(box_keys);
         self.receiver.enable_encryption(server_keys.clone());
         self.server_keys = Some(server_keys);
     }
 
-    /// The server restarts: a new receiver, with the same keys, that knows no session.
+    /// The server restarts: a new receiver, with the same keys, that knows no session, nor
+    /// anything of the recordings that is not in their maps.
     pub fn restart_receiver(&mut self) {
         self.receiver = Receiver::new();
         if let Some(keys) = &self.server_keys {
             self.receiver.enable_encryption(keys.clone());
         }
+        if let Some(settings) = &self.recording_settings {
+            self.receiver
+                .enable_recording(&ReceiverRecordingSettings::new(settings.directory.clone()));
+        }
+        self.receiver_side.restarts += 1;
+        self.receiver_side.answers.clear();
+        self.receiver_side.store = self
+            .receiver_side
+            .store
+            .take()
+            .map(|store| RecordingStore::new(store.into_disk()));
+    }
+
+    /// The server's power goes and comes back: of what its disk had not synced, every other write
+    /// is lost.
+    pub fn cut_receiver_power(&mut self) {
+        let mut survives = false;
+        self.disk().power_cut(|| {
+            survives = !survives;
+            survives
+        });
+        self.restart_receiver();
+    }
+
+    /// The box restarts: a new sender, with the same keys, links and recording, in a new session.
+    pub fn restart_sender(&mut self) {
+        let sources: Vec<Ipv4Addr> = (0..self.links.len()).map(source).collect();
+        let session_id = self.sender.session_id() + 1;
+        self.sender = Sender::new(session_id, RECEIVER);
+        if let Some(keys) = &self.box_keys {
+            self.sender.enable_encryption(keys.clone());
+        }
+        if let Some(settings) = &self.recording_settings {
+            self.sender.enable_recording(settings);
+        }
+        self.sender.reload_sources(&sources, &mut self.sender_side);
+        self.sender.open_links(&mut self.sender_side);
+        self.handles = self.sender.links().map(|link| link.handle).collect();
+    }
+
+    /// The server's disk (with the upload on).
+    pub fn disk(&mut self) -> &mut MemoryDisk {
+        self.receiver_side
+            .store
+            .get_or_insert_with(|| RecordingStore::new(MemoryDisk::default()))
+            .disk_mut()
+    }
+
+    /// Bytes of recordings the server got so far, those sent twice included.
+    pub const fn recording_bytes_received(&self) -> u64 {
+        self.receiver_side.recording_bytes_received
+    }
+
+    /// The box's recording is emptied and written again: `bytes` now.
+    pub fn replace_recording(&mut self, bytes: &[u8]) {
+        self.sender_side.recording = Some(bytes.to_vec());
+    }
+
+    /// The server's copy of the box's current recording is marked whole.
+    pub fn recording_copy_is_whole(&self) -> bool {
+        self.stored_copy()
+            .is_some_and(|(disk, key)| disk.is_whole(key))
+    }
+
+    /// Where the server keeps the box's current recording.
+    fn stored_copy(&self) -> Option<(&MemoryDisk, &RecordingKey)> {
+        let disk = self.receiver_side.store.as_ref()?.disk();
+        let id = RecordingId::from_bytes([self.sender_side.recording_id; RecordingId::LEN]);
+        disk.keys().find(|key| key.id == id).map(|key| (disk, key))
     }
 
     /// Keeps every datagram the receiver gets from now on ([`captured`](Self::captured)).
@@ -330,9 +434,10 @@ impl Network {
     pub fn enable_recording(&mut self, settings: &RecordingSettings) {
         self.sender.enable_recording(settings);
         self.receiver
-            .enable_recording(&ReceiverRecordingSettings::new(settings.path.clone()));
+            .enable_recording(&ReceiverRecordingSettings::new(settings.directory.clone()));
         self.sender_side.recording = Some(Vec::new());
-        self.receiver_side.copy = Some(Vec::new());
+        self.receiver_side.store = Some(RecordingStore::new(MemoryDisk::default()));
+        self.recording_settings = Some(settings.clone());
     }
 
     /// The box's recording grows by `bytes`.
@@ -349,7 +454,9 @@ impl Network {
 
     /// The server's copy of the recording.
     pub fn recording_copy(&self) -> &[u8] {
-        self.receiver_side.copy.as_deref().unwrap_or_default()
+        self.stored_copy()
+            .and_then(|(disk, key)| disk.copy(key))
+            .unwrap_or_default()
     }
 
     /// The latest capacity report once probing is on (all zero before).
@@ -401,6 +508,13 @@ impl Network {
             {
                 reports.push(self.sender.capacity_report(self.now_us));
                 self.next_report_us = self.now_us + REPORT_PERIOD_US;
+            }
+            self.receiver_side.now_us = self.now_us;
+            if self.now_us >= self.next_disk_sync_us {
+                self.next_disk_sync_us = self.now_us + DISK_SYNC_PERIOD_US;
+                if let Some(store) = &mut self.receiver_side.store {
+                    store.sync(self.now_us, |_, _| {});
+                }
             }
             self.sender.housekeeping(self.now_us, &mut self.sender_side);
             self.receiver

@@ -1,15 +1,19 @@
 //! How the sender uploads the full-quality recording (M1b step 6, the background class): every
 //! number of the upload, read from the environment by `freewheel-sender`.
 
+use std::net::Ipv4Addr;
 use std::path::PathBuf;
 
 use bonding_protocol::freewheel::MAX_RECORDING_CHUNK_LEN;
 
 use super::setting_error::SettingError;
 
-/// The recording to upload: switches the upload on. Unset or empty: no upload, and the sender
-/// behaves exactly as without the background class (its capacity probing pads instead).
-pub const RECORDING_VARIABLE: &str = "FREEWHEEL_RECORDING";
+/// The directory of the recordings to upload: switches the upload on. Unset or empty: no upload,
+/// and the sender behaves exactly as without the background class (its capacity probing pads
+/// instead).
+pub const RECORDINGS_DIRECTORY_VARIABLE: &str = "FREEWHEEL_RECORDINGS_DIR";
+/// [`RecordingSettings::links`]: IPv4 addresses, separated by commas or spaces.
+pub const LINKS_VARIABLE: &str = "FREEWHEEL_RECORDING_LINKS";
 /// [`RecordingSettings::chunk_bytes`].
 pub const CHUNK_BYTES_VARIABLE: &str = "FREEWHEEL_RECORDING_CHUNK_BYTES";
 /// [`RecordingSettings::share_percent`].
@@ -28,8 +32,6 @@ pub const IDLE_LIVE_BPS_VARIABLE: &str = "FREEWHEEL_RECORDING_IDLE_LIVE_BPS";
 pub const LOSS_TIMEOUT_MS_VARIABLE: &str = "FREEWHEEL_RECORDING_LOSS_TIMEOUT_MS";
 /// [`RecordingSettings::end_idle_us`], in milliseconds.
 pub const END_IDLE_MS_VARIABLE: &str = "FREEWHEEL_RECORDING_END_IDLE_MS";
-/// [`RecordingSettings::drain_us`], in seconds.
-pub const DRAIN_S_VARIABLE: &str = "FREEWHEEL_RECORDING_DRAIN_S";
 /// [`RecordingSettings::window_bytes`].
 pub const WINDOW_BYTES_VARIABLE: &str = "FREEWHEEL_RECORDING_WINDOW_BYTES";
 /// [`RecordingSettings::in_flight_chunks`].
@@ -68,8 +70,6 @@ pub const DEFAULT_LOSS_TIMEOUT_US: u64 = 1_500_000;
 /// Default [`RecordingSettings::end_idle_us`]: a camera's file grows several times a second
 /// while it records.
 pub const DEFAULT_END_IDLE_US: u64 = 2_000_000;
-/// Default [`RecordingSettings::drain_us`]: an hour, for a box left on after the stream.
-pub const DEFAULT_DRAIN_US: u64 = 3_600_000_000;
 /// Default [`RecordingSettings::window_bytes`]: 256 MiB, 7 minutes at 5 Mbit/s of backlog
 /// (an outage, or a recording faster than the spare capacity).
 pub const DEFAULT_WINDOW_BYTES: u64 = 256 * 1024 * 1024;
@@ -85,8 +85,13 @@ const PERCENT: u64 = 100;
 /// `*_VARIABLE` constants), and has a default (the `DEFAULT_*` constants).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RecordingSettings {
-    /// The recording, a file that may still be growing ([`RECORDING_VARIABLE`]).
-    pub path: PathBuf,
+    /// The directory of the recordings, the newest of which may still be growing
+    /// ([`RECORDINGS_DIRECTORY_VARIABLE`]).
+    pub directory: PathBuf,
+    /// The source addresses of the links that carry recordings; empty, the default: every link,
+    /// mobile data included ([`LINKS_VARIABLE`]). The live stream uses every link whatever this
+    /// says.
+    pub links: Vec<Ipv4Addr>,
     /// Recording bytes per datagram, from 1 to [`MAX_RECORDING_CHUNK_LEN`]
     /// ([`CHUNK_BYTES_VARIABLE`], default [`DEFAULT_CHUNK_BYTES`]).
     pub chunk_bytes: usize,
@@ -126,9 +131,6 @@ pub struct RecordingSettings {
     /// partial chunk then goes ([`END_IDLE_MS_VARIABLE`] in milliseconds, default
     /// [`DEFAULT_END_IDLE_US`]).
     pub end_idle_us: u64,
-    /// After the recording has ended, the upload keeps trying this long, in microseconds
-    /// ([`DRAIN_S_VARIABLE`] in seconds, default [`DEFAULT_DRAIN_US`]).
-    pub drain_us: u64,
     /// The upload sends nothing further than this beyond the first byte not delivered yet, in
     /// bytes: bounds what it tracks ([`WINDOW_BYTES_VARIABLE`], default
     /// [`DEFAULT_WINDOW_BYTES`]).
@@ -139,11 +141,12 @@ pub struct RecordingSettings {
 }
 
 impl RecordingSettings {
-    /// Settings for `path` with every default.
+    /// Settings for `directory` with every default.
     #[must_use]
-    pub const fn new(path: PathBuf) -> Self {
+    pub const fn new(directory: PathBuf) -> Self {
         Self {
-            path,
+            directory,
+            links: Vec::new(),
             chunk_bytes: DEFAULT_CHUNK_BYTES,
             share_percent: DEFAULT_SHARE_PERCENT,
             live_ratio_percent: DEFAULT_LIVE_RATIO_PERCENT,
@@ -153,14 +156,13 @@ impl RecordingSettings {
             idle_live_bps: DEFAULT_IDLE_LIVE_BPS,
             loss_timeout_us: DEFAULT_LOSS_TIMEOUT_US,
             end_idle_us: DEFAULT_END_IDLE_US,
-            drain_us: DEFAULT_DRAIN_US,
             window_bytes: DEFAULT_WINDOW_BYTES,
             in_flight_chunks: DEFAULT_IN_FLIGHT_CHUNKS,
         }
     }
 
     /// Reads the settings from environment variables, through `variable` (`std::env::var` in
-    /// the binary): `None` when [`RECORDING_VARIABLE`] is unset or empty (no upload), else the
+    /// the binary): `None` when [`RECORDINGS_DIRECTORY_VARIABLE`] is unset or empty (no upload), else the
     /// defaults with what the other variables set. An empty variable counts as unset.
     ///
     /// # Errors
@@ -173,10 +175,10 @@ impl RecordingSettings {
                 .map(|value| value.trim().to_owned())
                 .filter(|value| !value.is_empty())
         };
-        let Some(path) = read(RECORDING_VARIABLE) else {
+        let Some(directory) = read(RECORDINGS_DIRECTORY_VARIABLE) else {
             return Ok(None);
         };
-        let defaults = Self::new(PathBuf::from(path));
+        let defaults = Self::new(PathBuf::from(directory));
         let number = |name: &'static str, low: u64, high: u64, unit: &str| {
             read(name)
                 .map(|value| match value.parse::<u64>() {
@@ -222,6 +224,7 @@ impl RecordingSettings {
         )?
         .and_then(|chunks| usize::try_from(chunks).ok());
         Ok(Some(Self {
+            links: read_links(&read(LINKS_VARIABLE).unwrap_or_default())?,
             chunk_bytes: chunk_bytes.unwrap_or(defaults.chunk_bytes),
             share_percent: number(SHARE_PERCENT_VARIABLE, 1, PERCENT, "a whole per cent")?
                 .unwrap_or(defaults.share_percent),
@@ -249,7 +252,6 @@ impl RecordingSettings {
                 .unwrap_or(defaults.idle_live_bps),
             loss_timeout_us: milliseconds(LOSS_TIMEOUT_MS_VARIABLE, defaults.loss_timeout_us)?,
             end_idle_us: milliseconds(END_IDLE_MS_VARIABLE, defaults.end_idle_us)?,
-            drain_us: seconds(DRAIN_S_VARIABLE, 0, defaults.drain_us)?,
             window_bytes: number(
                 WINDOW_BYTES_VARIABLE,
                 MAX_RECORDING_CHUNK_LEN as u64,
@@ -261,4 +263,18 @@ impl RecordingSettings {
             ..defaults
         }))
     }
+}
+
+/// The addresses of [`LINKS_VARIABLE`], separated by commas or spaces.
+fn read_links(text: &str) -> Result<Vec<Ipv4Addr>, SettingError> {
+    text.split([',', ' '])
+        .filter(|address| !address.is_empty())
+        .map(|address| {
+            address.parse::<Ipv4Addr>().map_err(|_| SettingError {
+                variable: LINKS_VARIABLE,
+                value: address.to_owned(),
+                expected: "IPv4 addresses separated by commas".to_owned(),
+            })
+        })
+        .collect()
 }

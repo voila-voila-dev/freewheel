@@ -1,8 +1,6 @@
 //! The freewheel sender's only thread: housekeeping, wait for a socket, hand its datagram
 //! over, repeat.
 
-use std::fs::File;
-use std::io::Read;
 use std::net::SocketAddr;
 use std::os::unix::net::UnixDatagram;
 use std::path::Path;
@@ -10,16 +8,17 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 use bitrate_control::MAX_REPORT_LEN;
-use bonding_protocol::freewheel::{MAX_DATAGRAM_LEN, SessionId};
+use bonding_protocol::freewheel::{MAX_DATAGRAM_LEN, RecordingStatus, SessionId};
 use net_sys::{ReadinessSlot, wait_until_readable};
 
-use crate::freewheel::{HOUSEKEEPING_PERIOD_US, LinkHandle, Sender};
+use crate::freewheel::{HOUSEKEEPING_PERIOD_US, LinkHandle, RecordingTransfer, Sender};
 
+use super::random_bytes::random_bytes;
 use super::serve_error::ServeError;
-use super::source_list::read_source_list;
+use super::server_lookup::{ServerLookup, next_address};
+use super::source_list_watcher::SourceListWatcher;
 use super::udp_io::UdpIo;
-
-const RANDOMNESS_PATH: &str = "/dev/urandom";
+use super::upload_status::{Connection, UploadStage};
 
 /// Longest wait without a datagram, so housekeeping (keepalives, stall checks) runs on time.
 pub const FREEWHEEL_WAKE_INTERVAL: Duration = Duration::from_micros(HOUSEKEEPING_PERIOD_US);
@@ -58,19 +57,73 @@ impl<'a> CapacityOutput<'a> {
     }
 }
 
+/// How the box is connected, and what the upload does.
+fn connection(sender: &Sender) -> (Connection, UploadStage) {
+    let connection = if sender.links().any(|link| link.usable) {
+        Connection::Connected
+    } else if sender.links().any(|link| link.open) {
+        Connection::Connecting
+    } else {
+        Connection::NoNetwork
+    };
+    let carried = sender
+        .links()
+        .any(|link| link.usable && link.carries_recordings);
+    let stage = match sender.recording().and_then(RecordingTransfer::status) {
+        _ if !carried => UploadStage::Waiting,
+        None | Some(RecordingStatus::Partial | RecordingStatus::Complete) => UploadStage::Uploading,
+        Some(RecordingStatus::DiskFull) => UploadStage::ServerDiskFull,
+        Some(RecordingStatus::Refused) => UploadStage::ServerRefuses,
+    };
+    (connection, stage)
+}
+
 /// A random session id, from the system's randomness.
 ///
 /// # Errors
 /// No randomness available.
 pub fn random_session_id() -> std::io::Result<SessionId> {
-    let mut bytes = [0u8; 8];
-    File::open(RANDOMNESS_PATH)?.read_exact(&mut bytes)?;
-    Ok(SessionId::from_be_bytes(bytes))
+    random_bytes().map(SessionId::from_be_bytes)
+}
+
+/// No link usable for this long: the server may have moved, its name is looked up again.
+pub const SERVER_SILENCE: Duration = Duration::from_secs(30);
+
+/// What changes around the box while it runs, each followed by a thread of its own.
+#[derive(Debug)]
+pub struct Surroundings {
+    /// The modems' addresses.
+    pub sources: SourceListWatcher,
+    /// The server's address.
+    pub server: ServerLookup,
+}
+
+impl Surroundings {
+    /// Tells `sender` what changed. `silent_since`: when a link was last usable, or the server last
+    /// looked up.
+    fn apply(&self, sender: &mut Sender, io: &mut UdpIo, silent_since: &mut Instant) {
+        if let Some(sources) = self.sources.changed() {
+            sender.reload_sources(&sources, io);
+        }
+        if sender.links().any(|link| link.usable) {
+            *silent_since = Instant::now();
+        } else if silent_since.elapsed() >= SERVER_SILENCE {
+            *silent_since = Instant::now();
+            self.server.look_again();
+        }
+        if let Some(next) = self
+            .server
+            .found()
+            .and_then(|found| next_address(sender.receiver(), &found))
+        {
+            sender.move_to_receiver(next, io);
+        }
+    }
 }
 
 /// Serves the freewheel transport until `stop` is set. Same shape as the SRTLA loop
-/// ([`serve`](super::serve)): reload on `reload`, housekeeping, wait, then one datagram from
-/// the SRT caller and one from each ready link; every [`CAPACITY_REPORT_PERIOD`], a capacity
+/// ([`serve`](super::serve)): what changed around the box (the source list at once on `reload`),
+/// housekeeping, wait, then one datagram from the SRT caller and one from each ready link; every [`CAPACITY_REPORT_PERIOD`], a capacity
 /// report to `capacity` if there is one. Nothing allocates per packet.
 ///
 /// # Errors
@@ -78,7 +131,7 @@ pub fn random_session_id() -> std::io::Result<SessionId> {
 pub fn serve_freewheel(
     sender: &mut Sender,
     io: &mut UdpIo,
-    source_list: &Path,
+    surroundings: &Surroundings,
     wake_interval: Duration,
     reload: &AtomicBool,
     stop: &AtomicBool,
@@ -91,15 +144,17 @@ pub fn serve_freewheel(
     let mut ready_links: Vec<LinkHandle> = Vec::new();
     let report_period_us = u64::try_from(CAPACITY_REPORT_PERIOD.as_micros()).unwrap_or(u64::MAX);
     let mut next_report_us = 0;
+    let mut silent_since = Instant::now();
+    let mut told = None;
     while !stop.load(Ordering::Relaxed) {
         if reload.swap(false, Ordering::Relaxed) {
-            let sources = read_source_list(source_list).map_err(|error| {
-                ServeError::SourceListUnreadable {
-                    path: source_list.to_path_buf(),
-                    error,
-                }
-            })?;
-            sender.reload_sources(&sources, io);
+            surroundings.sources.read_now();
+        }
+        surroundings.apply(sender, io, &mut silent_since);
+        let seen = connection(sender);
+        if told != Some(seen) {
+            told = Some(seen);
+            io.on_connection(seen.0, seen.1);
         }
         sender.housekeeping(now_us(), io);
         if let Some(capacity) = capacity

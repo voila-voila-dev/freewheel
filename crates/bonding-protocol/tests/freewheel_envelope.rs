@@ -22,7 +22,7 @@ fn lengths_follow_from_the_overhead() {
     assert_eq!(SEALED_OVERHEAD_LEN, 24);
     assert_eq!(SEALED_HEADER_LEN, 20);
     assert_eq!(MAX_SEALED_DATA_PAYLOAD_LEN, 1_456);
-    assert_eq!(MAX_SEALED_RECORDING_CHUNK_LEN, 1_447);
+    assert_eq!(MAX_SEALED_RECORDING_CHUNK_LEN, 1_445);
     assert_eq!(HELLO_LEN, 116);
     assert_eq!(WELCOME_LEN, 60);
 }

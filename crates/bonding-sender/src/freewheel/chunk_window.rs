@@ -27,6 +27,13 @@ impl ChunkWindow {
         }
     }
 
+    /// Starts over with every chunk before `base` delivered, and nothing known from there on.
+    pub(crate) fn restart(&mut self, base: u64) {
+        self.delivered.fill(0);
+        self.in_flight.fill(0);
+        self.base = base;
+    }
+
     /// The first chunk not delivered yet.
     pub(crate) const fn base(&self) -> u64 {
         self.base

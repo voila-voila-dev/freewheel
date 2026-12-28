@@ -5,15 +5,16 @@
 use std::net::{Ipv4Addr, SocketAddrV4};
 
 use alloc_counter::{CountingAllocator, count_allocations};
-use bonding_protocol::freewheel::MAX_DATAGRAM_LEN;
+use bonding_protocol::freewheel::{MAX_DATAGRAM_LEN, RecordingId, RecordingStatus};
 use std::path::PathBuf;
 
 use bonding_receiver::freewheel::{
     GroupHandle, IoFailure as ReceiverIoFailure, Receiver, ReceiverIo,
     RecordingSettings as ReceiverRecordingSettings,
 };
+use bonding_receiver::recording::{RecordingKey, StoredRecording};
 use bonding_sender::freewheel::{
-    IoFailure, LinkHandle, ProbeTarget, RecordingSettings, Sender, SenderIo,
+    IoFailure, LinkHandle, ProbeTarget, RecordingSettings, SafeRecording, Sender, SenderIo,
 };
 use freewheel_noise::{AuthorizedKeys, BoxKeys, KeyPair, ServerKeys};
 
@@ -36,6 +37,8 @@ struct Mailbox {
     recording_bytes: u64,
     /// Bytes of the recording the server took.
     copied_bytes: usize,
+    /// What the server's disk answers next.
+    answer: Option<StoredRecording>,
 }
 
 impl Mailbox {
@@ -48,6 +51,7 @@ impl Mailbox {
             srt_bytes: 0,
             recording_bytes: 0,
             copied_bytes: 0,
+            answer: None,
         }
     }
 
@@ -79,8 +83,12 @@ impl SenderIo for Mailbox {
         self.srt_bytes += datagram.len();
         Ok(())
     }
-    fn recording_bytes(&mut self) -> Option<u64> {
-        Some(self.recording_bytes)
+    fn recording(&mut self) -> Option<SafeRecording> {
+        Some(SafeRecording {
+            id: RecordingId::from_bytes([1; RecordingId::LEN]),
+            bytes: self.recording_bytes,
+            finished: false,
+        })
     }
     fn read_recording(&mut self, offset: u64, out: &mut [u8]) -> Result<(), IoFailure> {
         for (at, byte) in (offset..).zip(out.iter_mut()) {
@@ -111,9 +119,31 @@ impl ReceiverIo for Mailbox {
         bytes.fill(1);
         Ok(())
     }
-    fn write_recording(&mut self, _: u64, _: u64, bytes: &[u8]) -> Result<(), ReceiverIoFailure> {
+    fn write_recording(
+        &mut self,
+        _: RecordingKey,
+        _: u64,
+        bytes: &[u8],
+    ) -> Result<(), ReceiverIoFailure> {
         self.copied_bytes += bytes.len();
         Ok(())
+    }
+    fn open_recording(
+        &mut self,
+        key: RecordingKey,
+        _: Option<u64>,
+    ) -> Result<(), ReceiverIoFailure> {
+        // Nothing ever gets safe: the long runs also start again from the answer.
+        self.answer = Some(StoredRecording {
+            key,
+            status: RecordingStatus::Partial,
+            contiguous_bytes: 0,
+            ranges: Vec::new(),
+        });
+        Ok(())
+    }
+    fn next_stored_recording(&mut self) -> Option<StoredRecording> {
+        self.answer.take()
     }
 }
 

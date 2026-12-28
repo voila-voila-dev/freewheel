@@ -127,15 +127,32 @@ Off by default: a bare run is as before. A scenario may set `RECORDING=0` itself
 | `FREEWHEEL_RECORDING_*` | the sender's and the receiver's own settings (`RecordingSettings` of `bonding-sender` and `bonding-receiver`), passed through | theirs |
 
 How (`lib/recording.sh`): once SRT is connected, stream 1's recording is written from
-`/dev/urandom` through `pv` at the rate into `/tmp/freewheel-recording.1.bin`, as long as the
-stream; `freewheel-sender` gets `FREEWHEEL_RECORDING` pointing there, `freewheel-receiver`
-`FREEWHEEL_RECORDING_DIR=/tmp/freewheel-recordings`. Once written, a watcher `cmp`s the copy
+`/dev/urandom` through `pv` at the rate into `/tmp/freewheel-box-recordings.1/recording.bin`, as
+long as the stream; `freewheel-sender` gets that directory in `FREEWHEEL_RECORDINGS_DIR`, `freewheel-receiver`
+`FREEWHEEL_RECORDING_DIR=/tmp/freewheel-recordings` (the copy is
+`<box public key>/<recording id>.partial`, renamed `.recording` once whole). Once written, a watcher `cmp`s the copy
 every 0.5 s. After the scenario's `run`, the lab waits for it (the links stay as they are), then
 `recording-check` (`crates/packet-capture`, built and mounted by `run-all.sh`) writes
 `<scenario>.recording` (`recording_bytes=… copy_bytes=… identical_bytes=…`) and both files are
 deleted. Marks: `recording 1 started …`, `recording 1 written <bytes> bytes` (the stream's end),
 then `recording 1 delivered` or `recording 1 drain over`, and `recording 1 compared: …`.
 `LabRun` reads them: `recording` and `recording_whole_after_s`.
+
+### Uploads that survive anything (M1b step 9)
+
+`labs/srtla-capture/uploads.sh [parallel=2]` runs the scenarios marked `NEEDS_UPLOAD=1`, which a
+bare `run-all.sh` leaves out, and fails unless each one ends well (→ `.cache/uploads/`):
+
+| Scenario | What happens |
+|---|---|
+| `evening` | three recordings wait, no stream; the modems appear, then the server |
+| `box-reboot` | `kill -9` on the sender three times during a stream, a new recording at each start |
+| `server-crash` | `kill -9` on the receiver twice during a stream, the second time for 12 s |
+| `random-crashes` | either side or both, at random for a minute; the mark `kills seed <n>` gives the seed, `KILLS_SEED=<n>` draws the same kills again |
+
+The verdict (`expect_all_safe`, `lib/uploads.sh`): the lab waits until the box itself says all is
+safe (`freewheel-upload-status`), then compares every recording with the server's copies at once.
+`<scenario>.uploads` holds what the box said, then `OK` or `FAIL …`.
 
 ### Encryption (M1b step 7)
 

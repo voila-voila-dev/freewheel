@@ -62,7 +62,20 @@ pub enum SenderEvent {
         /// Its length.
         bytes: u64,
     },
-    /// The receiver has the whole recording.
+    /// The server said what it has of the recording: the rest goes.
+    RecordingResumed {
+        /// Bytes on its disk from the recording's start.
+        safe_bytes: u64,
+    },
+    /// The server has more of this recording than the box: it is another one, sent whole under a
+    /// new id.
+    RecordingReplaced,
+    /// The server takes no recording for now; it is asked again.
+    RecordingRefused {
+        /// Its disk is full (else its uploads are off).
+        disk_full: bool,
+    },
+    /// The whole recording is on the server's disk.
     RecordingDelivered {
         /// Its length.
         bytes: u64,
@@ -70,12 +83,5 @@ pub enum SenderEvent {
         sent_chunks: u64,
         /// Chunk copies lost on the way.
         lost_chunks: u64,
-    },
-    /// The upload gave up, the drain time after the recording ended having passed.
-    RecordingAbandoned {
-        /// Bytes the receiver has.
-        delivered_bytes: u64,
-        /// The recording's length.
-        recording_bytes: u64,
     },
 }

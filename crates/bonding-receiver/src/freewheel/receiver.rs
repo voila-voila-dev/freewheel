@@ -3,8 +3,10 @@
 use std::net::SocketAddrV4;
 
 use bonding_protocol::freewheel::{
-    Ack, BackgroundPayload, CloseReason, Data, Envelope, HELLO_MESSAGE_LEN, HandshakeMessage,
-    Header, MAX_DATAGRAM_LEN, Packet, Sealed, SequenceRange, TrafficClass, WELCOME_MESSAGE_LEN,
+    Ack, BYTE_RANGE_LEN, BackgroundPayload, CloseReason, Data, Envelope, HELLO_MESSAGE_LEN,
+    HandshakeMessage, Header, LinkId, MAX_DATA_PAYLOAD_LEN, MAX_DATAGRAM_LEN, MAX_STATE_RANGES,
+    Packet, RecordingChunk, RecordingOpen, RecordingState, RecordingStatus, Sealed, SequenceRange,
+    TrafficClass, WELCOME_MESSAGE_LEN,
 };
 use freewheel_noise::{HandshakeError, OpenError, ServerKeys, read_hello};
 
@@ -13,10 +15,12 @@ use super::limits::{
     SESSION_TIMEOUT_US,
 };
 use super::link::Link;
+use super::open_recording::{MAX_OPEN_RECORDINGS, OpenRecording};
 use super::recording_settings::{MAX_ACKNOWLEDGED_RANGES, RecordingSettings};
 use super::rejected_packets::RejectedPackets;
 use super::session::Session;
 use super::session_security::SessionSecurity;
+use crate::recording::StoredRecording;
 use crate::srtla::{GroupHandle, GroupRemoval, ReceiverEvent, ReceiverIo, Refusal};
 
 /// The freewheel receiver: sessions of links, each forwarded to the SRT listener.
@@ -33,6 +37,9 @@ pub struct Receiver {
     /// Encrypted ([`enable_encryption`](Self::enable_encryption)): the server's keys and the
     /// boxes it accepts. `None`: wire format v0, in clear.
     keys: Option<ServerKeys>,
+    /// Random, drawn at the first question about a recording: tells the boxes this run of the
+    /// server from another.
+    run_id: Option<u64>,
     /// What was dropped for the encryption's sake.
     rejected: RejectedPackets,
 }
@@ -52,6 +59,7 @@ impl Receiver {
             next_handle: 0,
             acknowledged_ranges: None,
             keys: None,
+            run_id: None,
             rejected: RejectedPackets::default(),
         }
     }
@@ -70,10 +78,11 @@ impl Receiver {
         self.rejected
     }
 
-    /// Keeps the recording each session uploads (the background class): every chunk goes to
-    /// [`ReceiverIo::write_recording`], and the chunks taken are acknowledged by sequence in
-    /// every ACK of the session (`settings.acknowledged_ranges` of the latest). Without this,
-    /// background data is counted, acknowledged by link and dropped.
+    /// Keeps the recordings the boxes upload (the background class): every chunk of an open one
+    /// goes to [`ReceiverIo::write_recording`], and the chunks taken are acknowledged by sequence
+    /// in every ACK of the session (`settings.acknowledged_ranges` of the latest); a box that asks
+    /// is told what is on disk. Without this, background data is counted, acknowledged by link
+    /// and dropped, and a box that asks is refused.
     pub fn enable_recording(&mut self, settings: &RecordingSettings) {
         self.acknowledged_ranges = Some(settings.acknowledged_ranges);
     }
@@ -332,7 +341,11 @@ impl Receiver {
     }
 
     /// Sends ACKs that waited [`ACK_MAX_DELAY_US`], forgets silent links and empty sessions.
+    /// Hands the boxes the disk's answers about their recordings.
     pub fn housekeeping(&mut self, now_us: u64, io: &mut impl ReceiverIo) {
+        while let Some(stored) = io.next_stored_recording() {
+            self.answer(now_us, &stored, io);
+        }
         for index in (0..self.sessions.len()).rev() {
             let Some(session) = self.sessions.get_mut(index) else {
                 continue;
@@ -495,19 +508,19 @@ impl Receiver {
             link.unacknowledged_packets = 0;
         }
         let link = *link;
-        // Background data is counted and acknowledged, so the sender measures the link. With a
-        // recording, its chunks are kept, and acknowledged by sequence once taken (before the
-        // ACK this packet may trigger); padding, and everything without a recording, goes
-        // nowhere.
-        if data.class == TrafficClass::Background
-            && self.acknowledged_ranges.is_some()
-            && let Ok(BackgroundPayload::Chunk(chunk)) = BackgroundPayload::decode(data.payload)
-            && io
-                .write_recording(data.header.session_id, chunk.offset, chunk.bytes)
-                .is_ok()
-            && let Some(session) = self.sessions.get_mut(index)
-        {
-            session.recent_chunks.record(data.sequence);
+        // Background data is counted and acknowledged, so the sender measures the link. An open
+        // recording's chunks are kept, and acknowledged by sequence once taken (before the ACK
+        // this packet may trigger); padding, and chunks of nothing open, go nowhere.
+        if data.class == TrafficClass::Background {
+            match BackgroundPayload::decode(data.payload) {
+                Ok(BackgroundPayload::Chunk(chunk)) => {
+                    self.keep_chunk(index, data.sequence, &chunk, io);
+                }
+                Ok(BackgroundPayload::Open(open)) => {
+                    self.open_recording(now_us, index, link.id, &open, io);
+                }
+                Ok(BackgroundPayload::Padding { .. } | BackgroundPayload::State(_)) | Err(_) => {}
+            }
         }
         if ack_due {
             self.acknowledge(io, index, &link, now_us);
@@ -529,6 +542,145 @@ impl Receiver {
         }
         if io.send_to_srt(handle, data.payload).is_err() {
             self.remove_session(index, GroupRemoval::SrtFailed, io);
+        }
+    }
+
+    /// Keeps a chunk of a recording session `index` opened: once taken, the session's ACKs carry
+    /// its sequence.
+    fn keep_chunk(
+        &mut self,
+        index: usize,
+        sequence: u32,
+        chunk: &RecordingChunk<'_>,
+        io: &mut impl ReceiverIo,
+    ) {
+        let Some(session) = self.sessions.get_mut(index) else {
+            return;
+        };
+        let Some(recording) = session
+            .recordings
+            .iter()
+            .find(|recording| recording.number == chunk.number)
+        else {
+            return;
+        };
+        let key = session.recording_key(recording.id);
+        if io.write_recording(key, chunk.offset, chunk.bytes).is_ok() {
+            session.recent_chunks.record(sequence);
+        }
+    }
+
+    /// The box of session `index` opens a recording, or asks where it stands: the disk is asked,
+    /// and [`answer`](Self::answer) tells the box. A number already given to another recording is
+    /// ignored.
+    fn open_recording(
+        &mut self,
+        now_us: u64,
+        index: usize,
+        link_id: LinkId,
+        open: &RecordingOpen,
+        io: &mut impl ReceiverIo,
+    ) {
+        let keeps_recordings = self.acknowledged_ranges.is_some();
+        let Some(session) = self.sessions.get_mut(index) else {
+            return;
+        };
+        let known = session
+            .recordings
+            .iter()
+            .position(|recording| recording.number == open.number);
+        let position = known.unwrap_or_else(|| {
+            if session.recordings.len() >= MAX_OPEN_RECORDINGS {
+                session.recordings.remove(0);
+            }
+            session.recordings.push(OpenRecording {
+                number: open.number,
+                id: open.id,
+                asked_on: None,
+            });
+            session.recordings.len() - 1
+        });
+        let key = session.recording_key(open.id);
+        let Some(recording) = session.recordings.get_mut(position) else {
+            return;
+        };
+        if recording.id != open.id {
+            return;
+        }
+        recording.asked_on = Some(link_id);
+        if keeps_recordings {
+            let _ = io.open_recording(key, open.ended_bytes);
+        } else {
+            let refused = StoredRecording {
+                key,
+                status: RecordingStatus::Refused,
+                contiguous_bytes: 0,
+                ranges: Vec::new(),
+            };
+            self.answer(now_us, &refused, io);
+        }
+    }
+
+    /// Tells every box waiting for it what of its recording is on disk, on the link it asked on
+    /// (or another if that one is gone).
+    fn answer(&mut self, now_us: u64, stored: &StoredRecording, io: &mut impl ReceiverIo) {
+        let run_id = *self.run_id.get_or_insert_with(|| {
+            let mut bytes = [0u8; 8];
+            let _ = io.fill_random(&mut bytes);
+            u64::from_be_bytes(bytes)
+        });
+        let encrypted = self.keys.is_some();
+        for session in &mut self.sessions {
+            let key = session.recording_key(stored.key.id);
+            if key != stored.key {
+                continue;
+            }
+            let Some((number, asked_on)) = session
+                .recordings
+                .iter_mut()
+                .find(|recording| recording.id == stored.key.id && recording.asked_on.is_some())
+                .and_then(|recording| Some((recording.number, recording.asked_on.take()?)))
+            else {
+                continue;
+            };
+            let Some(link) = session
+                .links
+                .iter()
+                .find(|link| link.id == asked_on)
+                .or_else(|| session.links.first())
+            else {
+                continue;
+            };
+            let mut ranges = [0u8; MAX_STATE_RANGES * BYTE_RANGE_LEN];
+            let state = RecordingState::new(
+                number,
+                stored.key.id,
+                run_id,
+                stored.status,
+                stored.contiguous_bytes,
+            );
+            let mut payload = [0u8; MAX_DATA_PAYLOAD_LEN];
+            let Some(payload) = state
+                .with_ranges(&stored.ranges, &mut ranges)
+                .and_then(|state| BackgroundPayload::State(state).encode(&mut payload))
+                .ok()
+                .and_then(|len| payload.get(..len))
+            else {
+                continue;
+            };
+            let packet = Packet::Data(Data {
+                header: Header {
+                    session_id: session.id,
+                    link_id: link.id,
+                },
+                class: TrafficClass::Background,
+                sequence: session.next_sequence,
+                sent_at_us: wrapped_us(now_us),
+                payload,
+            });
+            session.next_sequence = session.next_sequence.wrapping_add(1);
+            let address = link.address;
+            send_packet(io, wire(encrypted, &mut session.security), address, &packet);
         }
     }
 

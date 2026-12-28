@@ -36,13 +36,19 @@ pub fn log_line(event: &SenderEvent) -> String {
             sent_chunks,
             lost_chunks,
         } => format!(
-            "recording: all {bytes} bytes delivered ({sent_chunks} chunks sent, {lost_chunks} lost)"
+            "recording: all {bytes} bytes safe on the server ({sent_chunks} chunks sent, {lost_chunks} lost)"
         ),
-        SenderEvent::RecordingAbandoned {
-            delivered_bytes,
-            recording_bytes,
-        } => format!(
-            "recording: gave up with {delivered_bytes} of {recording_bytes} bytes delivered"
-        ),
+        SenderEvent::RecordingResumed { safe_bytes } => {
+            format!("recording: the server has the first {safe_bytes} bytes, sending the rest")
+        }
+        SenderEvent::RecordingReplaced => {
+            "recording: not the one the server knows, sending it whole as a new one".to_owned()
+        }
+        SenderEvent::RecordingRefused { disk_full } => if *disk_full {
+            "recording: the server's disk is full, waiting"
+        } else {
+            "recording: the server takes no recording, waiting"
+        }
+        .to_owned(),
     }
 }

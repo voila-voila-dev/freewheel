@@ -1,39 +1,46 @@
-//! Writes the recordings the senders upload to disk, on a thread of its own, so the disk never
-//! holds up the live stream.
+//! Keeps the recordings the boxes upload, on a thread of its own, so the disk never holds up the
+//! live stream.
 
-use std::collections::HashMap;
-use std::fs::{File, OpenOptions};
 use std::io;
-use std::os::unix::fs::FileExt;
-use std::path::{Path, PathBuf};
-use std::sync::mpsc::{Receiver, SyncSender, TrySendError, sync_channel};
+use std::sync::mpsc::{Receiver, RecvTimeoutError, SyncSender, TrySendError, sync_channel};
 use std::thread::{self, JoinHandle};
+use std::time::{Duration, Instant};
 
 use bonding_protocol::freewheel::MAX_RECORDING_CHUNK_LEN;
 
-use crate::freewheel::RecordingSettings;
+use crate::freewheel::{MAX_SESSIONS, RecordingSettings};
+use crate::recording::{RecordingKey, RecordingStore, StoredRecording};
 use crate::srtla::IoFailure;
 
-/// The copy of a session's recording: `<directory>/<session id, 16 hex digits>.recording`.
-#[must_use]
-pub fn recording_copy_path(directory: &Path, session_id: u64) -> PathBuf {
-    directory.join(format!("{session_id:016x}.recording"))
+use super::file_disk::FileDisk;
+
+/// How often what was written is made safe: what a power cut can cost, sent again.
+pub const SYNC_PERIOD: Duration = Duration::from_secs(1);
+/// Answers waiting for the receiver's thread at most: a box asks for one recording at a time.
+const ANSWERS_WAITING: usize = 4 * MAX_SESSIONS;
+
+/// What the receiver's thread asks of the writing one, copied out of the datagram it came in.
+// A chunk is most of them: the queue's slots are sized for it, once.
+#[allow(clippy::large_enum_variant)]
+enum Request {
+    Write {
+        key: RecordingKey,
+        offset: u64,
+        len: usize,
+        bytes: [u8; MAX_RECORDING_CHUNK_LEN],
+    },
+    Open {
+        key: RecordingKey,
+        ended_bytes: Option<u64>,
+    },
 }
 
-/// One chunk on its way to the disk, copied out of the datagram it came in.
-struct WriteRequest {
-    session_id: u64,
-    offset: u64,
-    len: usize,
-    bytes: [u8; MAX_RECORDING_CHUNK_LEN],
-}
-
-/// A bounded queue of chunks and the thread that writes them, each at its offset in its
-/// session's copy ([`recording_copy_path`]). The queue is allocated once: taking a chunk
-/// allocates nothing.
+/// A bounded queue of chunks and questions, and the thread that keeps the copies
+/// ([`RecordingStore`] on files). The queue is allocated once: taking a chunk allocates nothing.
 #[derive(Debug)]
 pub struct RecordingWriter {
-    queue: SyncSender<WriteRequest>,
+    requests: SyncSender<Request>,
+    answers: Receiver<StoredRecording>,
     thread: JoinHandle<()>,
 }
 
@@ -44,79 +51,114 @@ impl RecordingWriter {
     /// # Errors
     /// The directory cannot be created, or the thread cannot start.
     pub fn start(settings: &RecordingSettings) -> io::Result<Self> {
-        std::fs::create_dir_all(&settings.directory)?;
-        let (queue, requests) = sync_channel(settings.writer_queue_chunks);
-        let directory = settings.directory.clone();
+        let store = RecordingStore::new(FileDisk::new(settings.directory.clone())?);
+        let (requests, received) = sync_channel(settings.writer_queue_chunks);
+        let (answer, answers) = sync_channel(ANSWERS_WAITING);
         let thread = thread::Builder::new()
             .name("recording-writer".to_owned())
-            .spawn(move || write_until_closed(&directory, &requests))?;
-        Ok(Self { queue, thread })
+            .spawn(move || keep_until_closed(store, &received, &answer))?;
+        Ok(Self {
+            requests,
+            answers,
+            thread,
+        })
     }
 
-    /// Writes what is queued, then stops the thread.
+    /// Writes what is queued, makes it safe, then stops the thread.
     pub fn finish(self) {
-        drop(self.queue);
+        drop(self.requests);
         let _ = self.thread.join();
     }
 
-    /// Queues `bytes` for `offset` in the session's copy; fails at once, without waiting, when
-    /// the queue is full or the thread has stopped (the sender sends the bytes again).
+    /// Queues `bytes` for `offset` in `key`'s copy; fails at once, without waiting, when the queue
+    /// is full or the thread has stopped (the box sends the bytes again).
     ///
     /// # Errors
     /// The bytes were not queued.
-    pub fn write(&self, session_id: u64, offset: u64, bytes: &[u8]) -> Result<(), IoFailure> {
-        let mut request = WriteRequest {
-            session_id,
-            offset,
-            len: bytes.len(),
-            bytes: [0; MAX_RECORDING_CHUNK_LEN],
-        };
-        request
-            .bytes
-            .get_mut(..bytes.len())
+    pub fn write(&self, key: RecordingKey, offset: u64, bytes: &[u8]) -> Result<(), IoFailure> {
+        let len = bytes.len();
+        let mut copied = [0; MAX_RECORDING_CHUNK_LEN];
+        copied
+            .get_mut(..len)
             .ok_or(IoFailure)?
             .copy_from_slice(bytes);
-        self.queue.try_send(request).map_err(|error| match error {
-            TrySendError::Full(_) | TrySendError::Disconnected(_) => IoFailure,
+        self.queue(Request::Write {
+            key,
+            offset,
+            len,
+            bytes: copied,
         })
+    }
+
+    /// Asks where `key` stands, after everything queued before; the answer comes by
+    /// [`next_answer`](Self::next_answer).
+    ///
+    /// # Errors
+    /// Not asked: the queue is full or the thread has stopped (the box asks again).
+    pub fn open(&self, key: RecordingKey, ended_bytes: Option<u64>) -> Result<(), IoFailure> {
+        self.queue(Request::Open { key, ended_bytes })
+    }
+
+    /// An answer that is ready, if any.
+    #[must_use]
+    pub fn next_answer(&self) -> Option<StoredRecording> {
+        self.answers.try_recv().ok()
+    }
+
+    fn queue(&self, request: Request) -> Result<(), IoFailure> {
+        self.requests
+            .try_send(request)
+            .map_err(|error| match error {
+                TrySendError::Full(_) | TrySendError::Disconnected(_) => IoFailure,
+            })
     }
 }
 
-/// The writing thread: each chunk at its offset, until the queue's sender is dropped. A failed
-/// write is logged; the copy is then incomplete, which the comparison with the recording shows.
-fn write_until_closed(directory: &Path, requests: &Receiver<WriteRequest>) {
-    let mut copies: HashMap<u64, File> = HashMap::new();
-    for request in requests {
-        let path = recording_copy_path(directory, request.session_id);
-        let copy = match copies.entry(request.session_id) {
-            std::collections::hash_map::Entry::Occupied(entry) => entry.into_mut(),
-            std::collections::hash_map::Entry::Vacant(entry) => {
-                // Never truncated: what an earlier run of the receiver wrote stays where it is.
-                let opened = OpenOptions::new()
-                    .create(true)
-                    .truncate(false)
-                    .write(true)
-                    .open(&path);
-                match opened {
-                    Ok(file) => {
-                        eprintln!("recording: writing {}", path.display());
-                        entry.insert(file)
-                    }
-                    Err(error) => {
-                        eprintln!("recording: cannot open {}: {error}", path.display());
-                        continue;
-                    }
+/// The writing thread, until the queue's sender is dropped.
+fn keep_until_closed(
+    mut store: RecordingStore<FileDisk>,
+    requests: &Receiver<Request>,
+    answers: &SyncSender<StoredRecording>,
+) {
+    let started = Instant::now();
+    let now_us = || u64::try_from(started.elapsed().as_micros()).unwrap_or(u64::MAX);
+    let mut next_sync = Instant::now() + SYNC_PERIOD;
+    // A disk that fails fails for every chunk: one line per sync period says it.
+    let mut write_error_reported = false;
+    loop {
+        let wait = next_sync.saturating_duration_since(Instant::now());
+        let request = requests.recv_timeout(wait);
+        let closed = matches!(request, Err(RecvTimeoutError::Disconnected));
+        match request {
+            Ok(Request::Write {
+                key,
+                offset,
+                len,
+                bytes,
+            }) => {
+                let bytes = bytes.get(..len).unwrap_or_default();
+                if let Err(error) = store.write(now_us(), key, offset, bytes)
+                    && !write_error_reported
+                {
+                    write_error_reported = true;
+                    eprintln!("recording: cannot write {}: {error}", key.id);
                 }
             }
-        };
-        let bytes = request.bytes.get(..request.len).unwrap_or_default();
-        if let Err(error) = copy.write_all_at(bytes, request.offset) {
-            eprintln!(
-                "recording: cannot write {} bytes at {} in {}: {error}",
-                bytes.len(),
-                request.offset,
-                path.display()
-            );
+            Ok(Request::Open { key, ended_bytes }) => {
+                // Not taken: the box asks again.
+                let _ = answers.try_send(store.open(now_us(), key, ended_bytes));
+            }
+            Err(RecvTimeoutError::Timeout | RecvTimeoutError::Disconnected) => {}
+        }
+        if closed || Instant::now() >= next_sync {
+            store.sync(now_us(), |key, error| {
+                eprintln!("recording: cannot save {}: {error}", key.id);
+            });
+            write_error_reported = false;
+            next_sync = Instant::now() + SYNC_PERIOD;
+        }
+        if closed {
+            return;
         }
     }
 }

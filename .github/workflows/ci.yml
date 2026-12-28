@@ -64,7 +64,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Lint the lab scripts
-        run: cd labs/srtla-capture && shellcheck -x run-scenario.sh run-all.sh lib/*.sh scenarios/*.sh
+        run: cd labs/srtla-capture && shellcheck -x run-scenario.sh run-all.sh uploads.sh lib/*.sh scenarios/*.sh
       - name: Run every lab scenario against upstream SRTLA
         run: labs/srtla-capture/run-all.sh 4
       - name: Characterisation tests on the captures
@@ -156,6 +156,20 @@ jobs:
         with:
           name: srtla-captures-freewheel
           path: .cache/srtla-captures-freewheel/
+
+  uploads:
+    # The recording upload when the box and the server crash, restart or come late: every
+    # recording must reach the server whole, and the box must not say so before.
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run the upload scenarios
+        run: labs/srtla-capture/uploads.sh 2
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: uploads
+          path: .cache/uploads/
 
   srtla-bench:
     # Our sender and receiver against upstream's, and irlserver/srtla_send: delivered throughput,

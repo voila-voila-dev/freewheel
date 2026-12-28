@@ -2,6 +2,8 @@
 
 use std::net::SocketAddrV4;
 
+use crate::recording::{RecordingKey, StoredRecording};
+
 use super::group_handle::GroupHandle;
 use super::receiver_event::ReceiverEvent;
 
@@ -42,7 +44,7 @@ pub trait ReceiverIo {
     /// No randomness available: the REG1 is refused.
     fn fill_random(&mut self, bytes: &mut [u8]) -> Result<(), IoFailure>;
 
-    /// Keeps `bytes` of a session's recording at `offset` (the freewheel transport's
+    /// Keeps `bytes` of the recording `key` at `offset` (the freewheel transport's
     /// background class, M1b step 6), without holding up the live stream: a write that cannot
     /// be taken now fails, and the sender sends the bytes again. Only called with a recording
     /// enabled; the default keeps nothing.
@@ -51,12 +53,32 @@ pub trait ReceiverIo {
     /// The bytes were not taken (no room, no recording directory, the disk failed).
     fn write_recording(
         &mut self,
-        session_id: u64,
+        key: RecordingKey,
         offset: u64,
         bytes: &[u8],
     ) -> Result<(), IoFailure> {
-        let _ = (session_id, offset, bytes);
+        let _ = (key, offset, bytes);
         Err(IoFailure)
+    }
+
+    /// Asks what of the recording `key` is safe on disk (`ended_bytes`: its whole length, once it
+    /// has ended), without waiting: the answer comes by
+    /// [`next_stored_recording`](Self::next_stored_recording).
+    ///
+    /// # Errors
+    /// Not asked; the box asks again.
+    fn open_recording(
+        &mut self,
+        key: RecordingKey,
+        ended_bytes: Option<u64>,
+    ) -> Result<(), IoFailure> {
+        let _ = (key, ended_bytes);
+        Err(IoFailure)
+    }
+
+    /// An answer to [`open_recording`](Self::open_recording) that is ready, if any.
+    fn next_stored_recording(&mut self) -> Option<StoredRecording> {
+        None
     }
 
     /// Something worth a log line happened. Never called per packet, except for failed sends.

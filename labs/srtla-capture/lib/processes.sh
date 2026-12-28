@@ -100,6 +100,8 @@ FREEWHEEL_REPLAY_WINDOW_PACKETS=${FREEWHEEL_REPLAY_WINDOW_PACKETS:-}
 
 # make_keys: the run's keys, once (the receiver and every sender share $KEYS_DIR).
 make_keys() {
+	# start_sender calls this: its own $sender must not change.
+	local sender
 	if [ -s "$KEYS_DIR/authorized" ]; then return; fi
 	mkdir -p "$KEYS_DIR"
 	"$KEYGEN" --force "$KEYS_DIR/server.key" > /dev/null
@@ -168,8 +170,11 @@ start_sender() {
 	local sender=$1
 	shift
 	write_sender_ips "$sender" "$@"
-	local max_video_bps="" audio_bps="" recording="" private_key="" server_key=""
-	if recording_on; then recording=$(recording_path "$sender"); fi
+	local max_video_bps="" audio_bps="" recording="" private_key="" server_key="" upload_status=""
+	if recording_on; then
+		recording=$(recordings_directory "$sender")
+		upload_status=$(upload_status_path "$sender")
+	fi
 	if [ "${SENDER:-upstream}" = transport ] && [ "$FREEWHEEL_PLAINTEXT" = 0 ]; then
 		make_keys
 		private_key=$KEYS_DIR/box.$sender.key
@@ -183,7 +188,8 @@ start_sender() {
 		status=0
 		FREEWHEEL_CAPACITY_SOCKET="$CAPACITY_SOCKET_PREFIX.$sender.sock" \
 			FREEWHEEL_MAX_VIDEO_BPS="$max_video_bps" FREEWHEEL_AUDIO_BPS="$audio_bps" \
-			FREEWHEEL_RECORDING="$recording" FREEWHEEL_PLAINTEXT="$FREEWHEEL_PLAINTEXT" \
+			FREEWHEEL_RECORDINGS_DIR="$recording" FREEWHEEL_UPLOAD_STATUS="$upload_status" \
+			FREEWHEEL_PLAINTEXT="$FREEWHEEL_PLAINTEXT" \
 			FREEWHEEL_PRIVATE_KEY="$private_key" FREEWHEEL_SERVER_PUBLIC_KEY="$server_key" \
 			FREEWHEEL_CIPHER="$FREEWHEEL_CIPHER" \
 			in_box "$SENDER_PROGRAM" "$((6000 + sender))" "$RECEIVER_IP" "$SRTLA_PORT" "/tmp/srtla_ips.$sender" \

@@ -13,6 +13,8 @@ use super::spare_window::SpareWindow;
 use crate::srtla::LinkHandle;
 
 /// One modem's link: its socket, its place in the session, and what we know of it.
+// Independent facts, not the steps of one state.
+#[allow(clippy::struct_excessive_bools)]
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Link {
     pub(crate) handle: LinkHandle,
@@ -41,6 +43,8 @@ pub struct Link {
     /// Last ACK that found nothing in flight or took packets out of flight: ACKs passing
     /// packets in flight for long without taking them out mean they are lost.
     pub(crate) in_flight_progress_us: u64,
+    /// The recordings may go by it ([`RecordingSettings::links`](super::RecordingSettings::links)).
+    pub(crate) carries_recordings: bool,
 }
 
 impl Link {
@@ -64,6 +68,7 @@ impl Link {
             base_rtt: BaseRtt::default(),
             spare_window: SpareWindow::default(),
             in_flight_progress_us: 0,
+            carries_recordings: true,
         }
     }
 

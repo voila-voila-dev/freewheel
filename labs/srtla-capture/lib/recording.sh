@@ -1,5 +1,5 @@
 # The recording upload (M1b step 6, README "Recording upload"): while stream <s> runs, the box
-# records random bytes at $RECORDING_BPS into $RECORDING_PATH_PREFIX.<s>.bin, freewheel-sender
+# records random bytes at $RECORDING_BPS into $RECORDINGS_PREFIX.<s>/, freewheel-sender
 # uploads them, and freewheel-receiver writes its copy in $RECORDING_COPY_DIR. Once the recording
 # is written, a watcher compares the copy with it every $RECORDING_POLL_S until it is whole or the
 # drain time is over; then <scenario>.recording says how much arrived (recording-check).
@@ -7,7 +7,7 @@
 # Marks: "recording <s> started …", "recording <s> written <bytes> bytes" (the stream's end),
 # then "recording <s> delivered" or "recording <s> drain over".
 
-readonly RECORDING_PATH_PREFIX=/tmp/freewheel-recording
+readonly RECORDINGS_PREFIX=/tmp/freewheel-box-recordings
 readonly RECORDING_COPY_DIR=/tmp/freewheel-recordings
 readonly RECORDING_POLL_S=0.5
 # Compares the copy with the recording (crates/packet-capture), mounted by run-all.sh.
@@ -20,9 +20,14 @@ recording_on() {
 	[ "$RECORDING" = 1 ] && [ "${SENDER:-upstream}" = transport ] && [ "${RECEIVER:-upstream}" = transport ]
 }
 
+# recordings_directory <s>: where the box records stream s.
+recordings_directory() {
+	echo "$RECORDINGS_PREFIX.$1"
+}
+
 # recording_path <s>: the recording of stream s.
 recording_path() {
-	echo "$RECORDING_PATH_PREFIX.$1.bin"
+	echo "$(recordings_directory "$1")/recording.bin"
 }
 
 # start_recording <s> <seconds>: stream s's recording, written for <seconds>, then watched for
@@ -32,6 +37,7 @@ start_recording() {
 	local path drain_s
 	path=$(recording_path "$sender")
 	drain_s=${RECORDING_DRAIN_S:-$seconds}
+	mkdir -p "$(recordings_directory "$sender")"
 	: > "$path"
 	(
 		head -c "$((RECORDING_BPS * seconds / BITS_PER_BYTE))" /dev/urandom |
@@ -43,10 +49,12 @@ start_recording() {
 	mark "recording $sender started at $RECORDING_BPS bit/s for ${seconds}s, drained up to ${drain_s}s"
 }
 
-# recording_copy: the server's copy (the largest, if a sender restarted into a new session).
+# recording_copy: the server's copy, <box key or "plaintext">/<recording id>.partial, renamed
+# .recording once whole (the largest, should there be several).
 recording_copy() {
+	# ls fails when either name has no file yet, which is not an error here.
 	# shellcheck disable=SC2012 # names are hex digits
-	ls -S "$RECORDING_COPY_DIR"/*.recording 2> /dev/null | head -1
+	{ ls -S "$RECORDING_COPY_DIR"/*/*.partial "$RECORDING_COPY_DIR"/*/*.recording 2> /dev/null || true; } | head -1
 }
 
 # watch_recording_copy <s> <drain seconds>: marks when the copy is whole, or that it was not
@@ -76,5 +84,5 @@ finish_recording() {
 		"$RECORDING_CHECK" "$(recording_path 1)" "$(recording_copy)" > "$OUT/$SCENARIO.recording" || true
 		mark "recording 1 compared: $(cat "$OUT/$SCENARIO.recording")"
 	fi
-	rm -rf "$RECORDING_PATH_PREFIX".*.bin "$RECORDING_COPY_DIR"
+	rm -rf "$RECORDINGS_PREFIX".* "$RECORDING_COPY_DIR"
 }

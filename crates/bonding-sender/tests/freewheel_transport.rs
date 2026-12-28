@@ -4,6 +4,7 @@
 mod freewheel_network;
 
 use freewheel_network::{LinkSpec, Network};
+use freewheel_noise::Cipher;
 
 const MS: u64 = 1_000;
 const S: u64 = 1_000_000;
@@ -27,6 +28,48 @@ fn joins_and_carries_srt_both_ways() {
     network.srt_answer();
     network.run(100 * MS, 0);
     assert_eq!(network.to_caller(), 1);
+}
+
+/// M1b's "done when": one opening packet lost, whichever it is and on any link, delays nothing by
+/// more than one retry. Every 10 ms of the opening is lost in turn, one way then the other.
+#[test]
+fn starts_on_time_whichever_opening_packet_is_lost() {
+    const SLICE_US: u64 = 10 * MS;
+    // One retry (250 ms) and the slowest round trip, with a slice of margin.
+    const ON_TIME_US: u64 = 380 * MS;
+    for links in 1..=3 {
+        for encrypted in [false, true] {
+            for (lost_link, uplink) in (0..links).flat_map(|link| [(link, true), (link, false)]) {
+                for slice in 0..ON_TIME_US / SLICE_US {
+                    let specs: Vec<LinkSpec> = (0..links)
+                        .map(|link| LinkSpec::new((30 + 10 * link as u64) * MS, 8 * MBPS))
+                        .collect();
+                    let mut network = Network::new(&specs);
+                    if encrypted {
+                        network.enable_encryption(Cipher::ChaCha20Poly1305);
+                    }
+                    let lose = |network: &mut Network, lost| {
+                        if uplink {
+                            network.set_uplink_lost(lost_link, lost);
+                        } else {
+                            network.set_downlink_lost(lost_link, lost);
+                        }
+                    };
+                    network.run(slice * SLICE_US, 0);
+                    lose(&mut network, true);
+                    network.run(SLICE_US, 0);
+                    lose(&mut network, false);
+                    network.run(ON_TIME_US - (slice + 1) * SLICE_US, 0);
+                    assert!(
+                        (0..links).any(|link| network.usable(link)),
+                        "{links} links, encrypted {encrypted}, link {lost_link}, \
+                         uplink {uplink}, lost from {} ms",
+                        slice * 10
+                    );
+                }
+            }
+        }
+    }
 }
 
 #[test]

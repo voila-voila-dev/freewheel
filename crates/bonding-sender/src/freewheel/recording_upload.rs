@@ -1,7 +1,7 @@
 //! The recording upload's state (M1b step 6, the background class): what of the recording is
 //! delivered, what is on its way, and what to send next.
 
-use bonding_protocol::freewheel::SequenceRange;
+use bonding_protocol::freewheel::{ByteRange, SequenceRange};
 
 use super::chunk_window::ChunkWindow;
 use super::chunks_in_flight::{ChunkInFlight, ChunksInFlight};
@@ -23,16 +23,15 @@ pub struct ChunkToSend {
 /// [`RecordingSettings::window_bytes`] of the first one not delivered. A chunk is delivered when
 /// an ACK's ranges hold its sequence; it is lost (and sent again) when an ACK of its link
 /// acknowledges a later sequence without it, when its link stalls, or after
-/// [`RecordingSettings::loss_timeout_us`]. All of it lives in memory for the whole session, so
-/// an outage only pauses it. The recording has ended once it stops growing for
-/// [`RecordingSettings::end_idle_us`]; then its last, partial chunk goes too, and after
-/// [`RecordingSettings::drain_us`] more the upload gives up. Allocated once, when created.
+/// [`RecordingSettings::loss_timeout_us`]. It never gives up: an outage only pauses it, and
+/// [`resume_from`](Self::resume_from) starts it again from what the server has on disk. The
+/// recording has ended once it stops growing for [`RecordingSettings::end_idle_us`]; then its
+/// last, partial chunk goes too. Allocated once, when created.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RecordingUpload {
     chunk_bytes: u64,
     loss_timeout_us: u64,
     end_idle_us: u64,
-    drain_us: u64,
     window: ChunkWindow,
     in_flight: ChunksInFlight,
     /// Every chunk before this one is delivered or in flight.
@@ -56,7 +55,6 @@ impl RecordingUpload {
             chunk_bytes,
             loss_timeout_us: settings.loss_timeout_us,
             end_idle_us: settings.end_idle_us,
-            drain_us: settings.drain_us,
             window: ChunkWindow::new(settings.window_bytes / chunk_bytes),
             in_flight: ChunksInFlight::new(settings.in_flight_chunks),
             scan_from: 0,
@@ -70,22 +68,55 @@ impl RecordingUpload {
         }
     }
 
+    /// Another recording comes: nothing of it is seen yet.
+    pub fn forget_recording(&mut self) {
+        self.sent_chunks = 0;
+        self.lost_chunks = 0;
+        self.recording_bytes = 0;
+        self.grew_at_us = None;
+        self.ended_at_us = None;
+        self.resume_from(0, core::iter::empty());
+    }
+
+    /// Starts again from what the server has on disk: `contiguous_bytes` from the start, and
+    /// `ranges` beyond, in order. Whatever else was sent goes again.
+    pub fn resume_from(&mut self, contiguous_bytes: u64, ranges: impl Iterator<Item = ByteRange>) {
+        let base = contiguous_bytes / self.chunk_bytes;
+        self.in_flight.clear();
+        self.window.restart(base);
+        self.scan_from = base;
+        self.full_chunks_delivered = base;
+        self.tail_delivered =
+            (contiguous_bytes > base * self.chunk_bytes).then_some((base, contiguous_bytes));
+        for range in ranges {
+            // The chunks wholly inside: one the range only touches goes again.
+            let first = range.start.div_ceil(self.chunk_bytes);
+            let end = (range.end / self.chunk_bytes).min(self.window.end());
+            for chunk in first..end {
+                if self.window.set_delivered(chunk) {
+                    self.full_chunks_delivered += 1;
+                }
+            }
+        }
+    }
+
     /// The recording is `bytes` long at `now_us` (it only grows: a shorter length is ignored).
-    /// Returns `true` when this call finds it ended: it has not grown for
-    /// [`RecordingSettings::end_idle_us`].
-    pub fn on_recording_bytes(&mut self, now_us: u64, bytes: u64) -> bool {
+    /// Returns `true` when this call finds it ended: it is known to have `finished`, or has not
+    /// grown for [`RecordingSettings::end_idle_us`].
+    pub fn on_recording_bytes(&mut self, now_us: u64, bytes: u64, finished: bool) -> bool {
         if bytes > self.recording_bytes || self.grew_at_us.is_none() {
             if bytes > self.recording_bytes {
                 self.ended_at_us = None;
+                // The last chunk, partial until now, may have gone as such: look at it again.
+                self.scan_from = self.scan_from.min(self.recording_bytes / self.chunk_bytes);
             }
             self.recording_bytes = self.recording_bytes.max(bytes);
             self.grew_at_us = Some(now_us);
-            return false;
         }
         let idle = self
             .grew_at_us
             .is_some_and(|at_us| now_us.saturating_sub(at_us) >= self.end_idle_us);
-        if idle && self.ended_at_us.is_none() {
+        if (finished || idle) && self.ended_at_us.is_none() {
             self.ended_at_us = Some(now_us);
             return true;
         }
@@ -93,10 +124,10 @@ impl RecordingUpload {
     }
 
     /// The next bytes to send at `now_us`, if any: none while the window or the in-flight
-    /// ring is full, everything seen is delivered or on its way, or the upload gave up. Until
+    /// ring is full, or everything seen is delivered or on its way. Until
     /// [`on_sent`](Self::on_sent) says they left, the same bytes come again.
-    pub fn next_chunk(&mut self, now_us: u64) -> Option<ChunkToSend> {
-        if self.in_flight.is_full() || self.abandoned(now_us) {
+    pub fn next_chunk(&mut self) -> Option<ChunkToSend> {
+        if self.in_flight.is_full() {
             return None;
         }
         let full_chunks = self.recording_bytes / self.chunk_bytes;
@@ -210,7 +241,7 @@ impl RecordingUpload {
         self.recording_bytes
     }
 
-    /// Bytes of the recording the receiver has.
+    /// Bytes of the recording the receiver acknowledged: received, not on its disk yet.
     #[must_use]
     pub fn delivered_bytes(&self) -> u64 {
         let tail = self
@@ -226,24 +257,25 @@ impl RecordingUpload {
         self.ended_at_us.is_some()
     }
 
-    /// The recording has ended and the receiver has all of it.
+    /// Bytes acknowledged from the recording's start, without a hole.
     #[must_use]
-    pub fn complete(&self) -> bool {
+    pub fn contiguous_bytes(&self) -> u64 {
+        let base = self.window.base();
+        self.tail_delivered
+            .filter(|(chunk, _)| *chunk == base)
+            .map_or(base * self.chunk_bytes, |(_, end)| end)
+    }
+
+    /// The recording has ended and the receiver acknowledged all of it.
+    #[must_use]
+    pub fn all_acknowledged(&self) -> bool {
         self.ended() && self.delivered_bytes() == self.recording_bytes
     }
 
-    /// The recording ended over [`RecordingSettings::drain_us`] ago: nothing more is sent.
+    /// Bytes the receiver has not acknowledged remain.
     #[must_use]
-    pub fn abandoned(&self, now_us: u64) -> bool {
-        self.ended_at_us
-            .is_some_and(|at_us| now_us.saturating_sub(at_us) >= self.drain_us)
-    }
-
-    /// Bytes the receiver lacks remain and the upload has not given up: it keeps the links'
-    /// spare room filled, which measures them as a probe run would.
-    #[must_use]
-    pub fn has_backlog(&self, now_us: u64) -> bool {
-        !self.abandoned(now_us) && self.delivered_bytes() < self.recording_bytes
+    pub fn has_backlog(&self) -> bool {
+        self.delivered_bytes() < self.recording_bytes
     }
 
     /// Chunks sent so far, resends included.
