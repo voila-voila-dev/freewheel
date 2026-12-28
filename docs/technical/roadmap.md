@@ -81,7 +81,7 @@ Done when: the 3-day test passes with no lost GPS point and no lost recording.
 Power and sensor board, then possibly an RK3588 carrier board, with a quality manufacturer in China (JLCPCB / PCBWay for prototypes, an ODM once stable).
 
 ## Studio, versions 2 to 4
-After a real live from the bike has worked with version 1 (M2); their place among the milestones is decided then. Version 2: the control room for a match or a podcast (several cameras, automatic switching, replay, several outputs, scoreboards). Version 3: scene editor in the browser, import of OBS scenes, web pages as layers, `obs-websocket`. Version 4: desktop app with screen, webcam and HDMI or SDI capture. See `studio.md`.
+After a real live from the bike has worked with version 1 (M2); their place among the milestones is decided then. Version 2: the control room for a match or a podcast (several cameras, automatic switching, replay, several outputs and screens, running order, scoreboards). Version 3: scene editor in the browser, import of OBS scenes, web pages as layers, `obs-websocket`. Version 4: desktop app with screen, webcam and HDMI or SDI capture. See `studio.md`.
 
 ## M9 — Native mobile app
 Our own iOS (Swift) and Android (Kotlin) app, native for performance and battery: phone as a second camera, a backup streamer when the box is down, and the box's remote control. The Rust transport crates are embedded through a thin C ABI, so the phone speaks exactly the same protocol as the box.

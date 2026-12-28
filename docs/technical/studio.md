@@ -49,9 +49,25 @@ A **show** is one file with all of that: scenes, values, events, cues. Changing 
 
 An event can come from a button on the control room, a Stream Deck, a keyboard, a scoreboard, another program (Tries, for a match) or, later, from software that watches or listens. **The studio does not care which**: a cue is written once, and a button can be replaced by a detector without touching it.
 
+### Several outputs, several screens
+
+Validated by Emilien on 2026-12-28: the stream and the screens on site are run from the same place. An **output** is a picture and its sound going somewhere. There can be several at once, and each has:
+
+- **its own scene**, chosen for it alone; or it follows another output, scene for scene;
+- **its own size and sound**: a giant screen without the commentary, a screen in the hall without any sound;
+- **its own destinations**: YouTube and Twitch share one output, so one encoding serves both.
+
+A cue names the outputs it acts on. For one goal: the player's card on the giant screen, the replay on the stream, nothing on the screen of the bar. An event can also be a time: "at 20:45", "10 minutes after kick-off". A list of cues in order makes the **running order** of an evening, one button to go to the next.
+
+- ***Private* acts on every output at once**, unless a person asks for one only.
+- **An output that fails never slows or stops another.** A screen that loses the studio shows its own waiting picture and comes back alone.
+- **How a screen gets its picture**: version 2, over the network, on a small computer or a television with a browser; version 4, on the HDMI or SDI port of the computer running the studio.
+- **What it costs**: every different picture sent over a network is one more encoding, about 1.5 CPUs in 1080p30 (step 1 of M2, on CI's machines). Four different screens do not fit the server of M2: they ask for a computer on site or a bigger server.
+- **Delay**: a screen in front of the public must follow the match closely; the way to send it is chosen by a measure in version 2, not before.
+
 ### Who wins
 
-Several hands on the controls, some of them automatic. Always in this order:
+Several hands on the controls, some of them automatic. For each output, always in this order:
 
 1. ***Private***: nothing takes it off but a person.
 2. **A person**: a scene locked by hand stays; cues and automatic switching wait.
@@ -79,7 +95,7 @@ Within reach: a club's own stream, its giant screen, a match of a lower division
 
 **Version 1, the live from the bike** ([M2](plans/m2.md)): the engine on a server, the control room, moderators; layers for the camera, pictures, video, text and values; **events and cues, set off by a button or a program**; YouTube and Twitch at once; a waiting scene when the box drops. A show is a JSON file.
 
-**Version 2, the control room for a match or a podcast**: several cameras; automatic switching by who speaks; instant replay; several outputs, each with its own scene; recording of each camera apart; scoreboards; Stream Deck through Bitfocus Companion. Cameras arrive over the network (SRT). Two shows to prove it: a match and a podcast.
+**Version 2, the control room for a match or a podcast**: several cameras; automatic switching by who speaks; instant replay; several outputs and screens, each with its own scene; the running order; recording of each camera apart; scoreboards; Stream Deck through Bitfocus Companion. Cameras arrive over the network (SRT). Two shows to prove it: a match and a podcast.
 
 **Version 3, a real editor**: a drag-and-drop scene editor in the browser; import of OBS scenes; transitions, filters, web pages as layers; the `obs-websocket` protocol, so that remote controls made for OBS work with ours.
 
