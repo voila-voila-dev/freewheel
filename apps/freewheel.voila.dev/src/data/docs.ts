@@ -27,6 +27,7 @@ export const docsNav: NavGroup[] = [
 		items: [
 			{ href: "/docs/technical", label: "Overview" },
 			{ href: "/docs/technical/architecture", label: "Architecture" },
+			{ href: "/docs/technical/studio", label: "Studio" },
 			{ href: "/docs/technical/code-style", label: "Code style" },
 			{ href: "/docs/technical/testing", label: "Testing" },
 			{ href: "/docs/technical/link-emulator", label: "Link emulator" },

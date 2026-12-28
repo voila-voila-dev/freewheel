@@ -80,13 +80,13 @@ export const roadmap: {
 		id: "02",
 		name: "Fewer drops",
 		text: "Already 3× less video lost.",
-		status: "now",
+		status: "done",
 	},
 	{
 		id: "03",
-		name: "Hosted server",
-		text: "Nothing to install.",
-		status: "next",
+		name: "Server and studio",
+		text: "Scenes, moderators, always live.",
+		status: "now",
 	},
 	{
 		id: "04",

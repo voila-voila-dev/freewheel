@@ -5,6 +5,7 @@ For people who build and run freewheel. Users start with [`../guide/`](../guide/
 | Page | What |
 |---|---|
 | [architecture.md](architecture.md) | How the box, the server and the apps fit together |
+| [studio.md](studio.md) | freewheel studio: our own live studio, its versions, OBS scenes, licence |
 | [code-style.md](code-style.md) | How code is organised: one thing per file, explicit names |
 | [link-emulator.md](link-emulator.md) | Emulating cellular links without hardware |
 | [benchmarks.md](benchmarks.md) | Measuring size, instructions, allocations; CI gates |

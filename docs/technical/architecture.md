@@ -13,12 +13,16 @@ DJI Mic (UAC via camera) ──────────────┤
                      4G/5G SIM(s), Wi-Fi         │ telemetry (store-and-forward)
                                  ▼               ▼
                          ┌──────────── own server (VPS) ───────────┐
-                         │ bond receiver → SRT listener             │
-                         │ telemetry ingest + storage               │
-                         │ dashboard, remote control over tunnel    │
-                         │ outage scenes, replays → YouTube/Twitch  │
-                         └─────────────────────────────────────────┘
+                         │ bond receiver → SRT                      │
+                         │ freewheel-studio: decode → scenes →      │
+                         │   encode → YouTube, Twitch               │
+                         │ telemetry, recordings, control room      │
+                         └──────▲───────────────────▲──────────────┘
+                                │ tunnel            │ HTTPS
+                              owner             moderators
 ```
+
+The server is planned in [plans/m2.md](plans/m2.md) and not built yet. Its studio is a part of its own, usable without the box: [studio.md](studio.md).
 
 ## Upstream reference (pinned)
 
