@@ -4,7 +4,7 @@
 # 1. each decoder (crates/codec-bench) on H.265 and H.264 1080p30 as a box sends them, against ffmpeg's pictures;
 # 2. the same decoders on damaged streams: crashes, hangs, and whether the next keyframe repairs;
 # 3. libx264's presets at the studio's bitrate;
-# 4. a scene of four layers.
+# 4. a scene of four layers and its sound, by the studio's own composition.
 # Needs ffmpeg (with libx264 and libx265), x264, curl and GNU time. Everything stays in .cache/codecs/.
 # It measures and judges nothing: a decoder that fails is a result, written in the report.
 set -euo pipefail

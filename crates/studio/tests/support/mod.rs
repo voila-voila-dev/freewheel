@@ -10,6 +10,7 @@ pub const MINUTE: u64 = 60 * SECOND;
 /// The show files TypeScript's tests read too.
 pub const EVERY_FIELD: &str =
     include_str!("../../../../packages/domain/fixtures/show-every-field.json");
+pub const BIKE: &str = include_str!("../../../../packages/domain/fixtures/show-bike.json");
 pub const MATCH: &str = include_str!("../../../../packages/domain/fixtures/show-match.json");
 pub const PODCAST: &str = include_str!("../../../../packages/domain/fixtures/show-podcast.json");
 

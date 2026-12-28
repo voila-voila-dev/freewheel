@@ -15,7 +15,7 @@ const decode = Schema.decodeUnknownSync(Show, options);
 const encode = Schema.encodeSync(Show, options);
 
 describe("Show", () => {
-	it.each(["every-field", "match", "podcast"])(
+	it.each(["every-field", "bike", "match", "podcast"])(
 		"keeps every field of the show %s",
 		async (name) => {
 			const show = await read(name);

@@ -102,6 +102,22 @@ impl Wanted {
 }
 
 impl OutputMoment {
+    /// A scene alone, with the show's own values: a preview, a thumbnail.
+    #[must_use]
+    pub fn still(scene: Id) -> Self {
+        Self {
+            shown: Shown {
+                scene,
+                details: Details::default(),
+                since: 0,
+                cue: None,
+            },
+            fade: None,
+            sound: None,
+            muted: false,
+        }
+    }
+
     /// Goes on to moment `number`, with a fade of `steps` pictures if the scene changes.
     pub(super) fn follow(&mut self, wanted: Wanted, number: u64, steps: u64, muted: bool) {
         self.muted = muted;

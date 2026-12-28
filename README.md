@@ -25,6 +25,7 @@ live studio. Written from scratch, wire-compatible with [BELABOX](https://github
 | `crates/freewheel-noise` | Our transport's cryptography, from audited crates: Noise handshake, sealed packets, replay window, keys | — |
 | `crates/h264-encoder` | H.264 encoder for the lab whose bitrate changes while it runs (libx264) | — |
 | `crates/studio` | freewheel studio, pure so far: the show file (scenes, values, outputs, events, cues) and what each output gets at each picture (M2 steps 2 and 2b) | OBS Studio |
+| `crates/studio-composition` | Makes the picture and the sound of each output: layers, text, fades, mixing (M2 step 3) | OBS Studio |
 | `crates/codec-bench` | What the studio's video costs: decoders, composition (M2 step 1, lab only) | — |
 | `crates/net-sys` | The few C calls std lacks (`poll`, `setsockopt`, `signal`), behind safe wrappers | — |
 | `crates/bitrate-control` | Adaptive bitrate controller, pure | `belacoder` |

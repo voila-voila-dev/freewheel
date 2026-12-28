@@ -191,7 +191,8 @@
 						"after": " pts",
 						"decimals": 1,
 						"size": 48.5,
-						"color": "#ffcc00"
+						"color": "#ffcc00",
+						"shadow": true
 					},
 					"placement": {
 						"x": 920,
@@ -216,7 +217,8 @@
 						"kind": "text",
 						"text": "Hello \"from\" the\nroad \\ é 🚲",
 						"size": 36,
-						"color": "#0a0b0c"
+						"color": "#0a0b0c",
+						"shadow": true
 					},
 					"placement": {
 						"x": -20,
@@ -398,7 +400,8 @@
 						"after": "",
 						"decimals": 0,
 						"size": 96,
-						"color": "#ffffff"
+						"color": "#ffffff",
+						"shadow": false
 					},
 					"placement": {
 						"x": 40,

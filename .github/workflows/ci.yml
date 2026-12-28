@@ -219,7 +219,8 @@ jobs:
 
   codec-bench:
     # What the studio's video would cost (M2 step 1): its decoders, libx264's presets,
-    # a scene of four layers. On x64, like the server, and on ARM64. A measure, not a gate.
+    # a scene of four layers. On x64, like the server, and on ARM64. A measure, but for the last
+    # one, held to a limit.
     strategy:
       fail-fast: false
       matrix:
@@ -234,6 +235,8 @@ jobs:
           path: .cache/codecs/clip.y4m
           key: codec-bench-park-joy-300
       - run: labs/codecs/bench.sh
+      - name: A picture of the studio must be made in a third of its time
+        run: target/release/measure-composition --gate
       - if: always()
         run: cat .cache/codecs/report.md >> "$GITHUB_STEP_SUMMARY"
       - if: always()

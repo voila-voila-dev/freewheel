@@ -22,6 +22,9 @@ path = "src/bin/measure_composition.rs"
 [dependencies]
 rusty_h264-decoder = { version = "1.0.0", features = ["std", "asm"] }
 rusty_h265 = "1.0.0"
+# The studio's own pictures and composition, measured here.
+studio = { path = "../studio" }
+studio-composition = { path = "../studio-composition" }
 
 [lints]
 workspace = true
