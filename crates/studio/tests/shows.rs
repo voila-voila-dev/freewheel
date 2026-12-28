@@ -6,7 +6,7 @@ mod support;
 
 use studio::scene::Source;
 use studio::show::Show;
-use support::{EVERY_FIELD, MATCH, PODCAST, id, show};
+use support::{BIKE, EVERY_FIELD, MATCH, PODCAST, id, show};
 
 /// The message for the shared file with `from` replaced by `to`, once.
 fn refusal(from: &str, to: &str) -> String {
@@ -17,7 +17,7 @@ fn refusal(from: &str, to: &str) -> String {
 
 #[test]
 fn every_field_survives_a_round_trip() {
-    for text in [EVERY_FIELD, MATCH, PODCAST] {
+    for text in [EVERY_FIELD, BIKE, MATCH, PODCAST] {
         let read = show(text);
         assert_eq!(Show::parse(&read.to_text()), Ok(read));
     }
@@ -60,6 +60,13 @@ fn what_is_not_drawn_yet_is_said() {
             "two-at-once, layer \"Camera + info\": a scene inside a scene",
         ]
     );
+}
+
+#[test]
+fn the_example_shows_can_all_be_drawn() {
+    for text in [BIKE, MATCH, PODCAST] {
+        assert!(show(text).not_drawn_yet().is_empty());
+    }
 }
 
 #[test]

@@ -130,7 +130,8 @@
 						"after": " –",
 						"decimals": 0,
 						"size": 72,
-						"color": "#ffffff"
+						"color": "#ffffff",
+						"shadow": true
 					},
 					"placement": {
 						"x": 80,
@@ -158,7 +159,8 @@
 						"after": "",
 						"decimals": 0,
 						"size": 72,
-						"color": "#ffffff"
+						"color": "#ffffff",
+						"shadow": true
 					},
 					"placement": {
 						"x": 290,
@@ -186,7 +188,8 @@
 						"after": "'",
 						"decimals": 0,
 						"size": 48,
-						"color": "#ffffff"
+						"color": "#ffffff",
+						"shadow": true
 					},
 					"placement": {
 						"x": 500,
@@ -246,7 +249,8 @@
 						"after": " –",
 						"decimals": 0,
 						"size": 72,
-						"color": "#ffffff"
+						"color": "#ffffff",
+						"shadow": true
 					},
 					"placement": {
 						"x": 80,
@@ -274,7 +278,8 @@
 						"after": "",
 						"decimals": 0,
 						"size": 72,
-						"color": "#ffffff"
+						"color": "#ffffff",
+						"shadow": true
 					},
 					"placement": {
 						"x": 290,
@@ -302,7 +307,8 @@
 						"after": "'",
 						"decimals": 0,
 						"size": 48,
-						"color": "#ffffff"
+						"color": "#ffffff",
+						"shadow": true
 					},
 					"placement": {
 						"x": 500,
@@ -385,7 +391,8 @@
 						"after": "",
 						"decimals": 0,
 						"size": 96,
-						"color": "#ffffff"
+						"color": "#ffffff",
+						"shadow": true
 					},
 					"placement": {
 						"x": 320,
@@ -436,7 +443,8 @@
 						"after": " –",
 						"decimals": 0,
 						"size": 72,
-						"color": "#ffffff"
+						"color": "#ffffff",
+						"shadow": true
 					},
 					"placement": {
 						"x": 80,
@@ -464,7 +472,8 @@
 						"after": "",
 						"decimals": 0,
 						"size": 72,
-						"color": "#ffffff"
+						"color": "#ffffff",
+						"shadow": true
 					},
 					"placement": {
 						"x": 290,
@@ -492,7 +501,8 @@
 						"after": "'",
 						"decimals": 0,
 						"size": 48,
-						"color": "#ffffff"
+						"color": "#ffffff",
+						"shadow": true
 					},
 					"placement": {
 						"x": 500,
@@ -549,7 +559,8 @@
 						"kind": "text",
 						"text": "Back soon",
 						"size": 120,
-						"color": "#ffffff"
+						"color": "#ffffff",
+						"shadow": false
 					},
 					"placement": {
 						"x": 600,
@@ -641,7 +652,8 @@
 						"after": " –",
 						"decimals": 0,
 						"size": 240,
-						"color": "#ffffff"
+						"color": "#ffffff",
+						"shadow": false
 					},
 					"placement": {
 						"x": 120,
@@ -669,7 +681,8 @@
 						"after": "",
 						"decimals": 0,
 						"size": 240,
-						"color": "#ffffff"
+						"color": "#ffffff",
+						"shadow": false
 					},
 					"placement": {
 						"x": 600,
@@ -752,7 +765,8 @@
 						"after": "",
 						"decimals": 0,
 						"size": 200,
-						"color": "#0b3d91"
+						"color": "#0b3d91",
+						"shadow": false
 					},
 					"placement": {
 						"x": 480,
@@ -780,7 +794,8 @@
 						"after": "",
 						"decimals": 0,
 						"size": 72,
-						"color": "#0b3d91"
+						"color": "#0b3d91",
+						"shadow": false
 					},
 					"placement": {
 						"x": 480,

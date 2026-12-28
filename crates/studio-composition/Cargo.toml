@@ -1,0 +1,20 @@
+[package]
+name = "studio-composition"
+description = "freewheel studio: makes the pictures and the sound of each output (docs/technical/studio.md)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+# Each justified in `docs/technical/decisions.md`, 2026-12-28.
+[dependencies]
+ab_glyph = { version = "0.2.33", default-features = false, features = ["std"] }
+claxon = "0.4.3"
+png = "0.18.1"
+studio = { path = "../studio" }
+
+[dev-dependencies]
+alloc-counter = { path = "../alloc-counter" }
+
+[lints]
+workspace = true

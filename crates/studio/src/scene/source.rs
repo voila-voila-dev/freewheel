@@ -55,6 +55,8 @@ pub struct Lettering {
     pub size: f64,
     /// Their colour.
     pub color: Color,
+    /// A soft dark shadow around them, to be read on any picture.
+    pub shadow: bool,
 }
 
 const LARGEST_LETTERS: f64 = 1024.0;
@@ -79,13 +81,15 @@ impl Lettering {
         Ok(Self {
             size: fields.number("size", 1.0, LARGEST_LETTERS)?,
             color: read_color(fields)?,
+            shadow: fields.boolean("shadow")?,
         })
     }
 
-    fn to_json(self) -> [(&'static str, Json); 2] {
+    fn to_json(self) -> [(&'static str, Json); 3] {
         [
             ("size", Json::Number(self.size)),
             ("color", Json::Text(self.color.to_string())),
+            ("shadow", Json::Boolean(self.shadow)),
         ]
     }
 }
@@ -142,16 +146,17 @@ impl Source {
             Self::ValuePicture(value) => one("valuePicture", "value", value.as_str()),
             Self::Video(file) => one("video", "file", file.as_str()),
             Self::Text { text, lettering } => {
-                let [size, color] = lettering.to_json();
+                let [size, color, shadow] = lettering.to_json();
                 Json::object([
                     ("kind", Json::text("text")),
                     ("text", Json::text(text)),
                     size,
                     color,
+                    shadow,
                 ])
             }
             Self::Value { value, lettering } => {
-                let [size, color] = lettering.to_json();
+                let [size, color, shadow] = lettering.to_json();
                 Json::object([
                     ("kind", Json::text("value")),
                     ("value", Json::text(value.value.as_str())),
@@ -160,6 +165,7 @@ impl Source {
                     ("decimals", Json::Number(f64::from(value.decimals))),
                     size,
                     color,
+                    shadow,
                 ])
             }
             Self::Color(color) => one("color", "color", &color.to_string()),

@@ -1,0 +1,274 @@
+{
+	"version": 1,
+	"picturesPerSecond": 30,
+	"live": {
+		"startsWithACamera": true,
+		"endsAfterSecondsWithoutCamera": null
+	},
+	"cameras": [
+		{
+			"id": "main",
+			"name": "Main",
+			"inputs": ["main"]
+		}
+	],
+	"values": [
+		{
+			"id": "count",
+			"name": "Count",
+			"kind": "number",
+			"start": 0
+		}
+	],
+	"lists": [],
+	"scenes": [
+		{
+			"id": "one",
+			"name": "one",
+			"width": 1920,
+			"height": 1080,
+			"layers": [
+				{
+					"name": "Camera",
+					"source": {
+						"kind": "camera",
+						"camera": "main"
+					},
+					"placement": {
+						"x": 0,
+						"y": 0,
+						"width": 1920,
+						"height": 1080,
+						"rotationDegrees": 0,
+						"crop": {
+							"left": 0,
+							"top": 0,
+							"right": 0,
+							"bottom": 0
+						}
+					},
+					"visible": true,
+					"opacity": 1,
+					"volume": 1
+				},
+				{
+					"name": "Logo",
+					"source": {
+						"kind": "picture",
+						"file": "logo.png"
+					},
+					"placement": {
+						"x": 1400,
+						"y": 40,
+						"width": 480,
+						"height": 270,
+						"rotationDegrees": 0,
+						"crop": {
+							"left": 0,
+							"top": 0,
+							"right": 0,
+							"bottom": 0
+						}
+					},
+					"visible": true,
+					"opacity": 1,
+					"volume": 1
+				},
+				{
+					"name": "Text",
+					"source": {
+						"kind": "text",
+						"text": "A line of text as wide as the picture, or almost so",
+						"size": 110,
+						"color": "#ffffff",
+						"shadow": true
+					},
+					"placement": {
+						"x": 0,
+						"y": 940,
+						"width": 1920,
+						"height": 120,
+						"rotationDegrees": 0,
+						"crop": {
+							"left": 0,
+							"top": 0,
+							"right": 0,
+							"bottom": 0
+						}
+					},
+					"visible": true,
+					"opacity": 1,
+					"volume": 1
+				},
+				{
+					"name": "Count",
+					"source": {
+						"kind": "value",
+						"value": "count",
+						"before": "",
+						"after": " pts",
+						"decimals": 0,
+						"size": 180,
+						"color": "#ffffff",
+						"shadow": true
+					},
+					"placement": {
+						"x": 40,
+						"y": 40,
+						"width": 600,
+						"height": 200,
+						"rotationDegrees": 0,
+						"crop": {
+							"left": 0,
+							"top": 0,
+							"right": 0,
+							"bottom": 0
+						}
+					},
+					"visible": true,
+					"opacity": 1,
+					"volume": 1
+				}
+			],
+			"music": {
+				"file": "music.flac",
+				"volume": 0.5
+			}
+		},
+		{
+			"id": "two",
+			"name": "two",
+			"width": 1920,
+			"height": 1080,
+			"layers": [
+				{
+					"name": "Camera",
+					"source": {
+						"kind": "camera",
+						"camera": "main"
+					},
+					"placement": {
+						"x": 0,
+						"y": 0,
+						"width": 1920,
+						"height": 1080,
+						"rotationDegrees": 0,
+						"crop": {
+							"left": 0,
+							"top": 0,
+							"right": 0,
+							"bottom": 0
+						}
+					},
+					"visible": true,
+					"opacity": 1,
+					"volume": 1
+				},
+				{
+					"name": "Logo",
+					"source": {
+						"kind": "picture",
+						"file": "logo.png"
+					},
+					"placement": {
+						"x": 1400,
+						"y": 40,
+						"width": 480,
+						"height": 270,
+						"rotationDegrees": 0,
+						"crop": {
+							"left": 0,
+							"top": 0,
+							"right": 0,
+							"bottom": 0
+						}
+					},
+					"visible": true,
+					"opacity": 1,
+					"volume": 1
+				},
+				{
+					"name": "Text",
+					"source": {
+						"kind": "text",
+						"text": "A line of text as wide as the picture, or almost so",
+						"size": 110,
+						"color": "#ffffff",
+						"shadow": true
+					},
+					"placement": {
+						"x": 0,
+						"y": 940,
+						"width": 1920,
+						"height": 120,
+						"rotationDegrees": 0,
+						"crop": {
+							"left": 0,
+							"top": 0,
+							"right": 0,
+							"bottom": 0
+						}
+					},
+					"visible": true,
+					"opacity": 1,
+					"volume": 1
+				},
+				{
+					"name": "Count",
+					"source": {
+						"kind": "value",
+						"value": "count",
+						"before": "",
+						"after": " pts",
+						"decimals": 0,
+						"size": 180,
+						"color": "#ffffff",
+						"shadow": true
+					},
+					"placement": {
+						"x": 40,
+						"y": 40,
+						"width": 600,
+						"height": 200,
+						"rotationDegrees": 0,
+						"crop": {
+							"left": 0,
+							"top": 0,
+							"right": 0,
+							"bottom": 0
+						}
+					},
+					"visible": true,
+					"opacity": 1,
+					"volume": 1
+				}
+			],
+			"music": null
+		},
+		{
+			"id": "black",
+			"name": "Black",
+			"width": 1920,
+			"height": 1080,
+			"layers": [],
+			"music": null
+		}
+	],
+	"outputs": [
+		{
+			"id": "out",
+			"name": "Out",
+			"width": 1920,
+			"height": 1080,
+			"volume": 1,
+			"scenes": {
+				"kind": "own",
+				"first": "one",
+				"waiting": "black",
+				"private": "black"
+			}
+		}
+	],
+	"events": [],
+	"cues": []
+}

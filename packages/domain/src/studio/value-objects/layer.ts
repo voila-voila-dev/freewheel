@@ -33,6 +33,8 @@ export const ShortText = Schema.String.check(
 const lettering = {
 	size: between(1, LARGEST_LETTERS),
 	color: Color,
+	/** A soft dark shadow around the letters. */
+	shadow: Schema.Boolean,
 };
 
 /** What a layer shows. */

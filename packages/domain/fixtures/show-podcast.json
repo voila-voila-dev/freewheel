@@ -103,7 +103,8 @@
 						"after": "",
 						"decimals": 0,
 						"size": 56,
-						"color": "#ffffff"
+						"color": "#ffffff",
+						"shadow": true
 					},
 					"placement": {
 						"x": 80,
@@ -163,7 +164,8 @@
 						"after": "",
 						"decimals": 0,
 						"size": 56,
-						"color": "#ffffff"
+						"color": "#ffffff",
+						"shadow": true
 					},
 					"placement": {
 						"x": 80,
@@ -223,7 +225,8 @@
 						"after": "",
 						"decimals": 0,
 						"size": 56,
-						"color": "#ffffff"
+						"color": "#ffffff",
+						"shadow": true
 					},
 					"placement": {
 						"x": 80,
@@ -338,7 +341,8 @@
 						"after": "",
 						"decimals": 0,
 						"size": 96,
-						"color": "#ffffff"
+						"color": "#ffffff",
+						"shadow": false
 					},
 					"placement": {
 						"x": 200,

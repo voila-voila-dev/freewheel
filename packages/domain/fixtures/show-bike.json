@@ -1,0 +1,515 @@
+{
+	"version": 1,
+	"picturesPerSecond": 30,
+	"live": {
+		"startsWithACamera": true,
+		"endsAfterSecondsWithoutCamera": 900
+	},
+	"cameras": [
+		{
+			"id": "bike",
+			"name": "Bike",
+			"inputs": ["freewheel", "srtla"]
+		}
+	],
+	"values": [
+		{
+			"id": "time",
+			"name": "Time on the road",
+			"kind": "text",
+			"start": ""
+		},
+		{
+			"id": "distance",
+			"name": "Distance",
+			"kind": "number",
+			"start": 0
+		},
+		{
+			"id": "speed",
+			"name": "Speed",
+			"kind": "number",
+			"start": 0
+		},
+		{
+			"id": "message",
+			"name": "Message on screen",
+			"kind": "text",
+			"start": ""
+		}
+	],
+	"lists": [],
+	"scenes": [
+		{
+			"id": "camera",
+			"name": "Camera",
+			"width": 1920,
+			"height": 1080,
+			"layers": [
+				{
+					"name": "Camera",
+					"source": {
+						"kind": "camera",
+						"camera": "bike"
+					},
+					"placement": {
+						"x": 0,
+						"y": 0,
+						"width": 1920,
+						"height": 1080,
+						"rotationDegrees": 0,
+						"crop": {
+							"left": 0,
+							"top": 0,
+							"right": 0,
+							"bottom": 0
+						}
+					},
+					"visible": true,
+					"opacity": 1,
+					"volume": 1
+				},
+				{
+					"name": "Message",
+					"source": {
+						"kind": "value",
+						"value": "message",
+						"before": "",
+						"after": "",
+						"decimals": 0,
+						"size": 64,
+						"color": "#ffffff",
+						"shadow": true
+					},
+					"placement": {
+						"x": 60,
+						"y": 40,
+						"width": 1800,
+						"height": 80,
+						"rotationDegrees": 0,
+						"crop": {
+							"left": 0,
+							"top": 0,
+							"right": 0,
+							"bottom": 0
+						}
+					},
+					"visible": true,
+					"opacity": 1,
+					"volume": 1
+				}
+			],
+			"music": null
+		},
+		{
+			"id": "camera-info",
+			"name": "Camera + info",
+			"width": 1920,
+			"height": 1080,
+			"layers": [
+				{
+					"name": "Camera",
+					"source": {
+						"kind": "camera",
+						"camera": "bike"
+					},
+					"placement": {
+						"x": 0,
+						"y": 0,
+						"width": 1920,
+						"height": 1080,
+						"rotationDegrees": 0,
+						"crop": {
+							"left": 0,
+							"top": 0,
+							"right": 0,
+							"bottom": 0
+						}
+					},
+					"visible": true,
+					"opacity": 1,
+					"volume": 1
+				},
+				{
+					"name": "Band",
+					"source": {
+						"kind": "color",
+						"color": "#10131a"
+					},
+					"placement": {
+						"x": 0,
+						"y": 940,
+						"width": 1920,
+						"height": 140,
+						"rotationDegrees": 0,
+						"crop": {
+							"left": 0,
+							"top": 0,
+							"right": 0,
+							"bottom": 0
+						}
+					},
+					"visible": true,
+					"opacity": 0.7,
+					"volume": 1
+				},
+				{
+					"name": "Speed",
+					"source": {
+						"kind": "value",
+						"value": "speed",
+						"before": "",
+						"after": " km/h",
+						"decimals": 0,
+						"size": 110,
+						"color": "#ffcc00",
+						"shadow": true
+					},
+					"placement": {
+						"x": 60,
+						"y": 955,
+						"width": 560,
+						"height": 110,
+						"rotationDegrees": 0,
+						"crop": {
+							"left": 0,
+							"top": 0,
+							"right": 0,
+							"bottom": 0
+						}
+					},
+					"visible": true,
+					"opacity": 1,
+					"volume": 1
+				},
+				{
+					"name": "Distance",
+					"source": {
+						"kind": "value",
+						"value": "distance",
+						"before": "",
+						"after": " km",
+						"decimals": 1,
+						"size": 80,
+						"color": "#ffffff",
+						"shadow": true
+					},
+					"placement": {
+						"x": 720,
+						"y": 970,
+						"width": 560,
+						"height": 80,
+						"rotationDegrees": 0,
+						"crop": {
+							"left": 0,
+							"top": 0,
+							"right": 0,
+							"bottom": 0
+						}
+					},
+					"visible": true,
+					"opacity": 1,
+					"volume": 1
+				},
+				{
+					"name": "Time",
+					"source": {
+						"kind": "value",
+						"value": "time",
+						"before": "",
+						"after": "",
+						"decimals": 0,
+						"size": 80,
+						"color": "#ffffff",
+						"shadow": true
+					},
+					"placement": {
+						"x": 1380,
+						"y": 970,
+						"width": 480,
+						"height": 80,
+						"rotationDegrees": 0,
+						"crop": {
+							"left": 0,
+							"top": 0,
+							"right": 0,
+							"bottom": 0
+						}
+					},
+					"visible": true,
+					"opacity": 1,
+					"volume": 1
+				},
+				{
+					"name": "Message",
+					"source": {
+						"kind": "value",
+						"value": "message",
+						"before": "",
+						"after": "",
+						"decimals": 0,
+						"size": 64,
+						"color": "#ffffff",
+						"shadow": true
+					},
+					"placement": {
+						"x": 60,
+						"y": 40,
+						"width": 1800,
+						"height": 80,
+						"rotationDegrees": 0,
+						"crop": {
+							"left": 0,
+							"top": 0,
+							"right": 0,
+							"bottom": 0
+						}
+					},
+					"visible": true,
+					"opacity": 1,
+					"volume": 1
+				}
+			],
+			"music": null
+		},
+		{
+			"id": "back-soon",
+			"name": "Back soon",
+			"width": 1920,
+			"height": 1080,
+			"layers": [
+				{
+					"name": "Behind",
+					"source": {
+						"kind": "color",
+						"color": "#10131a"
+					},
+					"placement": {
+						"x": 0,
+						"y": 0,
+						"width": 1920,
+						"height": 1080,
+						"rotationDegrees": 0,
+						"crop": {
+							"left": 0,
+							"top": 0,
+							"right": 0,
+							"bottom": 0
+						}
+					},
+					"visible": true,
+					"opacity": 1,
+					"volume": 1
+				},
+				{
+					"name": "Line",
+					"source": {
+						"kind": "color",
+						"color": "#ffcc00"
+					},
+					"placement": {
+						"x": 160,
+						"y": 420,
+						"width": 12,
+						"height": 250,
+						"rotationDegrees": 0,
+						"crop": {
+							"left": 0,
+							"top": 0,
+							"right": 0,
+							"bottom": 0
+						}
+					},
+					"visible": true,
+					"opacity": 1,
+					"volume": 1
+				},
+				{
+					"name": "Title",
+					"source": {
+						"kind": "text",
+						"text": "Back soon",
+						"size": 170,
+						"color": "#ffffff",
+						"shadow": false
+					},
+					"placement": {
+						"x": 220,
+						"y": 400,
+						"width": 1500,
+						"height": 170,
+						"rotationDegrees": 0,
+						"crop": {
+							"left": 0,
+							"top": 0,
+							"right": 0,
+							"bottom": 0
+						}
+					},
+					"visible": true,
+					"opacity": 1,
+					"volume": 1
+				},
+				{
+					"name": "Reason",
+					"source": {
+						"kind": "text",
+						"text": "The road has no network here. The live goes on.",
+						"size": 64,
+						"color": "#b8c0cc",
+						"shadow": false
+					},
+					"placement": {
+						"x": 224,
+						"y": 590,
+						"width": 1540,
+						"height": 80,
+						"rotationDegrees": 0,
+						"crop": {
+							"left": 0,
+							"top": 0,
+							"right": 0,
+							"bottom": 0
+						}
+					},
+					"visible": true,
+					"opacity": 1,
+					"volume": 1
+				},
+				{
+					"name": "Distance",
+					"source": {
+						"kind": "value",
+						"value": "distance",
+						"before": "",
+						"after": " km so far",
+						"decimals": 1,
+						"size": 64,
+						"color": "#ffcc00",
+						"shadow": false
+					},
+					"placement": {
+						"x": 224,
+						"y": 940,
+						"width": 1000,
+						"height": 70,
+						"rotationDegrees": 0,
+						"crop": {
+							"left": 0,
+							"top": 0,
+							"right": 0,
+							"bottom": 0
+						}
+					},
+					"visible": true,
+					"opacity": 1,
+					"volume": 1
+				}
+			],
+			"music": null
+		},
+		{
+			"id": "private",
+			"name": "Private",
+			"width": 1920,
+			"height": 1080,
+			"layers": [
+				{
+					"name": "Behind",
+					"source": {
+						"kind": "color",
+						"color": "#10131a"
+					},
+					"placement": {
+						"x": 0,
+						"y": 0,
+						"width": 1920,
+						"height": 1080,
+						"rotationDegrees": 0,
+						"crop": {
+							"left": 0,
+							"top": 0,
+							"right": 0,
+							"bottom": 0
+						}
+					},
+					"visible": true,
+					"opacity": 1,
+					"volume": 1
+				},
+				{
+					"name": "Text",
+					"source": {
+						"kind": "text",
+						"text": "A short break",
+						"size": 120,
+						"color": "#b8c0cc",
+						"shadow": false
+					},
+					"placement": {
+						"x": 220,
+						"y": 470,
+						"width": 1500,
+						"height": 130,
+						"rotationDegrees": 0,
+						"crop": {
+							"left": 0,
+							"top": 0,
+							"right": 0,
+							"bottom": 0
+						}
+					},
+					"visible": true,
+					"opacity": 1,
+					"volume": 1
+				}
+			],
+			"music": null
+		}
+	],
+	"outputs": [
+		{
+			"id": "stream",
+			"name": "Stream",
+			"width": 1920,
+			"height": 1080,
+			"volume": 1,
+			"scenes": {
+				"kind": "own",
+				"first": "camera",
+				"waiting": "back-soon",
+				"private": "private"
+			}
+		}
+	],
+	"events": [
+		{
+			"id": "say",
+			"name": "Say something",
+			"details": [
+				{
+					"value": "message",
+					"list": null
+				}
+			]
+		}
+	],
+	"cues": [
+		{
+			"id": "say",
+			"name": "Say something",
+			"event": "say",
+			"priority": 0,
+			"lastsSeconds": 8,
+			"tooLateAfterSeconds": 10,
+			"changes": [],
+			"views": [
+				{
+					"output": "stream",
+					"scene": "camera-info",
+					"sound": null
+				}
+			]
+		}
+	]
+}

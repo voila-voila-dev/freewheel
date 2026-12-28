@@ -146,3 +146,5 @@ Reading:
   run, not runs. Decoding, `veryfast` and a scaled camera: 1.5 to 2.4 CPUs.
 - **Not measured**: a rented VPS, real box or phone streams, sound, sending.
 - **Scaling** is worth work in step 3: it costs as much as decoding.
+- **Step 3**: the studio's own composition replaces that first version, measured by the same script. CI fails when half
+  the pictures take more than 11 ms, a third of the time there is (`measure-composition --gate`).
