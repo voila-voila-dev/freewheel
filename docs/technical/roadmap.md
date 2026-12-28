@@ -41,7 +41,7 @@ Checked after step 9 (2026-12-28, CI run 52201588740; `freewheel.md`, "After ste
 - **Start on time**: any opening packet lost, on any of 1 to 3 links, both ways, in clear and encrypted (`starts_on_time_whichever_opening_packet_is_lost`). The SRT handshake answer relies on SRT's own retry; in the lab, the first answer was lost on link 1 only (step 8).
 
 ## M2 — Own server
-Receiver + SRT listener, relay to YouTube/Twitch, telemetry ingest and storage, WireGuard endpoint. Deployed on a VPS with infrastructure as code.
+Receiver + SRT listener, relay to YouTube/Twitch, telemetry ingest and storage, WireGuard endpoint. Deployed on a VPS with infrastructure as code. Plan, waiting for Emilien's validation: `plans/m2.md`.
 
 Done when: a test stream from a laptop goes live on YouTube through our server, and survives a scripted link outage.
 
