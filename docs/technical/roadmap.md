@@ -29,7 +29,7 @@ Design in `docs/technical/protocol/freewheel.md`: three traffic classes (live, r
    - Later (Emilien, 2026-11-24): a **recording calculator** next to the setting, which does not decide: from the links' measured capacity, the live bitrate and the recording's, it shows what each choice costs (off; after the live only; during the live at 25 / 50 / 75 / 100 % of the live bytes in flight, the most a very good connection allows) — how long the recording takes to arrive and how much margin the live keeps — so the user picks.
    - Later: **rekeying** within a session (Noise `REKEY` or a new handshake on a timer or a nonce count), and reloading the authorised list without a restart.
 8. ✅ **Multipath QUIC** with datagrams on the same bench: a measurement next to our transport, not a verdict (Emilien, 2026-12-06; plan: `plans/m1b-step-8.md`; results: `freewheel.md`, "Multipath QUIC, measured"). `noq` 1.6.0 as it is, its own path choice. CI run 47694752478: `trace-drive` 2047 frames lost against 164 for ours, `real-ride` 408 against 12, `link-drop` 174 against 0 (restored link 2 % against 50 %); level with ours on frames lost under `burst-loss` and `varying-bandwidth`, with a higher latency; starts on time with its first packet or first answer lost. CPU per datagram and build time not measured. The code stays on branch `m1b-step-8`.
-9. ⏭️ **Recording resume across restarts**: the upload picks up where it was after the box or the server restarts (the sender's delivered map and the receiver's copy kept on disk, the session found again). Step 6 resumes across link outages only, both sides running all along (Emilien, 2026-11-23).
+9. ⏭️ **The recordings upload themselves** (plan: `plans/m1b-step-9.md`; `freewheel.md`, "Recording upload", "Always reconnecting", "Where the upload stands"): plug the box in in the evening, and that is all. A directory of recordings, oldest first, resumed after any restart or outage from what the server has on its disk; the box waits for its network, modems and server; `freewheel-upload-status` says where it stands. Crash scenarios: `labs/srtla-capture/uploads.sh`, CI job `uploads`.
 
 Done when: on the benchmark suite it beats the baseline on lost frames and delivered bitrate, with equal or lower latency, delivers 100 % of the recording after outages, and starts on time with any single control packet lost (join, accept, SRT handshake answer), on any link: no lab scenario may start late.
 
@@ -47,7 +47,7 @@ ROCK 5T + modem + Osmo Action on the desk, running the stock BELABOX image as th
 Done when: a 10-hour bench run streams through our bonding with no manual action.
 
 ## M4 — Encoder in Rust
-`bitrate-control` (pure bitrate controller, simulated against recorded traces), GStreamer pipeline UVC MJPEG → MPP H.265 → SRT. Software encoder in CI, MPP on the board.
+`bitrate-control` (pure bitrate controller, simulated against recorded traces), GStreamer pipeline UVC MJPEG → MPP H.265 → SRT. The full-quality recording must only grow at its end (fragmented MP4, MPEG-TS, Matroska written as live): a plain MP4 rewrites its header when it closes, and the upload would send a wrong copy. Software encoder in CI, MPP on the board.
 
 Done when: it replaces `belacoder` on the bench and handles the recorded traces better or equal.
 

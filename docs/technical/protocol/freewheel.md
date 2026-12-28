@@ -572,7 +572,18 @@ latency p99 +0 to +5 ms, within what the baseline itself moves between the two r
 `real-ride` 18 (11), `trace-drive` 189 (172), the rest unchanged. What it took, in order: no probe
 run while the upload has a backlog (CI 45253171813: `trace-drive` 95.6 %), a quiet link's lost
 packets freed (CI 45278362883: 87.6 %), the live ratio cap (`varying-bandwidth` 2922 kbit/s
-intact uncapped). Not built: resuming across a restart of either side (`roadmap.md`).
+intact uncapped). Resuming across a restart of either side came with step 9.
+
+**After step 9.** CI run 52201588740 (3 runs, medians, encrypted): the recording arrives whole in
+every run of every scenario, 3 s after the stream on `all-links-drop`, `burst-loss` and
+`link-drop`, 25 s on `trace-city`, 26 s on `varying-bandwidth`, 74 s on `real-ride`, 144 s on
+`trace-drive`: step 7's times. The live stream without the upload, against the baseline of the same
+run (step 7 in brackets): intact video `all-links-drop` 2539 kbit/s against 2436 (2538),
+`burst-loss` 3083 against 3042 (3083), `link-drop` 3056 against 3028 (3056), `real-ride` 2946
+against 2962 (2955), `trace-city` 3043 against 3022 (3043), `trace-drive` 1974 against 1069 (2052),
+`varying-bandwidth` 3046 against 3024 (3046); frames lost `real-ride` 15 against 59 (13),
+`trace-drive` 183 against 1737 (182). With the upload on: `varying-bandwidth` 2990 (3013),
+`real-ride` 2918, `trace-drive` 2168 (2137).
 
 ### Always reconnecting (M1b step 9)
 
