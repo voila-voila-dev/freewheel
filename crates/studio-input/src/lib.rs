@@ -1,0 +1,6 @@
+//! Reads what a camera sends to freewheel studio.
+//!
+//! [`mpeg_ts::TsReader`] takes the bytes as they arrive, whole or damaged, and gives the pictures
+//! and the sounds still encoded, each with its time.
+
+pub mod mpeg_ts;
