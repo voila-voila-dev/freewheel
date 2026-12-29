@@ -27,6 +27,7 @@ live studio. Written from scratch, wire-compatible with [BELABOX](https://github
 | `crates/studio` | freewheel studio, pure so far: the show file (scenes, values, outputs, events, cues) and what each output gets at each picture (M2 steps 2 and 2b) | OBS Studio |
 | `crates/studio-composition` | Makes the picture and the sound of each output: layers, text, fades, mixing (M2 step 3) | OBS Studio |
 | `crates/studio-encoding` | Encodes the picture and the sound of each output, once for all its platforms (M2 step 4) | OBS Studio |
+| `crates/studio-input` | Receives a camera over SRT, decodes it and plays its picture and its sound together, whatever happens to the link; plays the videos of a show (M2 step 5) | OBS Studio, ffmpeg |
 | `crates/studio-platforms` | Sends each output to YouTube, Twitch or any RTMP server, over RTMP or RTMPS: one that fails comes back alone and never slows another (M2 step 4) | OBS Studio, ffmpeg |
 | `crates/codec-bench` | What the studio's video costs: decoders, composition (M2 step 1, lab only) | — |
 | `crates/net-sys` | The few C calls std lacks (`poll`, `setsockopt`, `signal`), behind safe wrappers | — |
@@ -46,6 +47,7 @@ live studio. Written from scratch, wire-compatible with [BELABOX](https://github
 | `labs/srtla-capture` | Docker lab running upstream SRTLA to capture its behaviour | — |
 | `labs/codecs` | Measures decoding, encoding and composition on real video | — |
 | `labs/platforms` | Has ffmpeg and a real RTMP server judge what the studio sends, one of them going down | — |
+| `labs/camera` | Has ffmpeg send a camera's stream over SRT, through a bad network too, and checks every picture received | — |
 | `hardware/` | Enclosure and custom boards | — |
 | `docs/` | Architecture, testing strategy, decisions | — |
 

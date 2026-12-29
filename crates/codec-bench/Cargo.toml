@@ -20,8 +20,7 @@ path = "src/bin/measure_composition.rs"
 
 # The studio's decoders, chosen by this measure (`docs/technical/decisions.md`, 2026-12-28).
 [dependencies]
-rusty_h264-decoder = { version = "1.0.0", features = ["std", "asm"] }
-rusty_h265 = "1.0.0"
+studio-input = { path = "../studio-input" }
 # The studio's own pictures and composition, measured here.
 studio = { path = "../studio" }
 studio-composition = { path = "../studio-composition" }

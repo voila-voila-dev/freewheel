@@ -1,4 +1,4 @@
-//! `damage-decoder <decoder> <stream> <reference.yuv> <seed> <clean units>`: decodes a stream whose
+//! `damage-decoder <decoder> <stream> <reference.yuv> <seed> <clean units>`: reads, as the studio does, a stream whose
 //! access units are damaged (`Damage`), all but the last ones, and says what came out. Those last
 //! ones start at a keyframe: every picture from there must be the reference's, or the damage lasted.
 //!
@@ -6,7 +6,9 @@
 
 use std::process::ExitCode;
 
-use codec_bench::{Damage, access_units, decoders};
+use codec_bench::{Codec, Damage, access_units, decoders};
+use studio_input::decoding::PictureReader;
+use studio_input::mpeg_ts::{StreamKind, Unit};
 
 const USAGE: &str = "usage: damage-decoder <decoder> <stream> <reference.yuv> <seed> <clean units>";
 
@@ -31,16 +33,22 @@ fn run() -> Result<bool, String> {
     let read = |path: &str| std::fs::read(path).map_err(|error| format!("{path}: {error}"));
     let bytes = read(stream)?;
     let reference = read(reference)?;
-    let (codec, mut decoder) =
-        decoders::open(name).ok_or_else(|| format!("no decoder {name} in this build"))?;
+    let (_, codec) = decoders::NAMES
+        .into_iter()
+        .find(|(known, _)| known == name)
+        .ok_or_else(|| format!("no decoder {name} in this build"))?;
+    let kind = match codec {
+        Codec::H264 => StreamKind::H264,
+        Codec::H265 => StreamKind::H265,
+    };
+    let mut reader = PictureReader::new();
 
     let units = access_units(&bytes, codec);
     let mut damage = Damage::new(seed);
-    let mut errors = 0_u32;
     let mut pictures = 0_u32;
     // The last `clean` pictures given, whatever unit they came from.
     let mut last: std::collections::VecDeque<Vec<u8>> = std::collections::VecDeque::new();
-    let mut keep = |picture: &codec_bench::Picture| {
+    let mut keep = |_: i64, picture: &mut codec_bench::Picture| {
         pictures += 1;
         if last.len() == clean {
             last.pop_front();
@@ -49,20 +57,27 @@ fn run() -> Result<bool, String> {
     };
     let damaged = units.len().saturating_sub(clean);
     for (index, unit) in units.iter().enumerate() {
-        let result = if index < damaged {
-            decoder.decode(&damage.apply(unit), &mut keep)
+        let arrived = if index < damaged {
+            damage.apply(unit)
         } else {
-            decoder.decode(unit, &mut keep)
+            unit.to_vec()
         };
-        errors += u32::from(result.is_err());
+        // Nobody tells the reader about the damage: the worst case.
+        let unit = Unit {
+            kind,
+            shown_at: None,
+            decoded_at: None,
+            damaged: false,
+            after_loss: false,
+            bytes: &arrived,
+        };
+        reader.read(&unit, 0, &mut keep);
     }
-    errors += u32::from(decoder.finish(&mut keep).is_err());
+    reader.finish(&mut keep);
 
     let expected_bytes: usize = last.iter().map(Vec::len).sum();
     let expected = &reference[reference.len().saturating_sub(expected_bytes)..];
     let recovered = last.len() == clean && last.iter().flatten().zip(expected).all(|(a, b)| a == b);
-    println!(
-        "decoder={name} seed={seed} pictures={pictures} errors={errors} recovered={recovered}"
-    );
+    println!("decoder={name} seed={seed} pictures={pictures} recovered={recovered}");
     Ok(recovered)
 }

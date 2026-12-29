@@ -60,7 +60,7 @@ fn a_silent_address_gives_way_to_the_next_one() {
 
 /// Waits for something, at most a while.
 fn wait<T>(mut look: impl FnMut() -> Option<T>) -> Option<T> {
-    let deadline = Instant::now() + Duration::from_secs(60);
+    let deadline = Instant::now() + Duration::from_mins(1);
     while Instant::now() < deadline {
         if let Some(seen) = look() {
             return Some(seen);

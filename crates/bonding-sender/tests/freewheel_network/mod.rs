@@ -469,11 +469,9 @@ impl Network {
 
     /// Runs for `duration_us`, the SRT caller sending `stream_bps` in 1316-byte packets.
     pub fn run(&mut self, duration_us: u64, stream_bps: u64) {
-        let interval_us = if stream_bps == 0 {
-            u64::MAX
-        } else {
-            SRT_PACKET_BYTES as u64 * BITS_PER_BYTE * MICROSECONDS_PER_SECOND / stream_bps
-        };
+        let interval_us = (SRT_PACKET_BYTES as u64 * BITS_PER_BYTE * MICROSECONDS_PER_SECOND)
+            .checked_div(stream_bps)
+            .unwrap_or(u64::MAX);
         let end_us = self.now_us + duration_us;
         if self.next_stream_us < self.now_us
             || self.next_stream_us > self.now_us.saturating_add(interval_us)

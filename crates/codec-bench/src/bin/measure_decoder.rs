@@ -39,11 +39,11 @@ fn run() -> Result<bool, String> {
     let cpu_before = cpu_time();
     for unit in &units {
         let started = Instant::now();
-        errors += u32::from(decoder.decode(unit, &mut |_| pictures += 1).is_err());
+        errors += u32::from(decoder.decode(unit, 0, &mut |_, _| pictures += 1).is_err());
         timings.push(started.elapsed());
     }
     let started = Instant::now();
-    errors += u32::from(decoder.finish(&mut |_| pictures += 1).is_err());
+    errors += u32::from(decoder.finish(&mut |_, _| pictures += 1).is_err());
     timings.push(started.elapsed());
     let cpu = match (cpu_before, cpu_time()) {
         (Some(before), Some(after)) => after.saturating_sub(before),
@@ -61,9 +61,9 @@ fn run() -> Result<bool, String> {
     };
     for unit in &units {
         // Errors are already counted above.
-        let _ = decoder.decode(unit, &mut |picture| reference.compare(picture));
+        let _ = decoder.decode(unit, 0, &mut |_, picture| reference.compare(picture));
     }
-    let _ = decoder.finish(&mut |picture| reference.compare(picture));
+    let _ = decoder.finish(&mut |_, picture| reference.compare(picture));
     let missing_pictures = reference.left_over();
 
     let seconds = f64::from(pictures) / fps;

@@ -1,0 +1,22 @@
+[package]
+name = "studio-input"
+description = "freewheel studio: reads what a camera sends (docs/technical/studio.md)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+# SRT, justified in `docs/technical/decisions.md`, 2026-12-29. Its versions break each other: the
+# exact one that was measured.
+[dependencies]
+studio = { path = "../studio" }
+studio-composition = { path = "../studio-composition" }
+broadcast-core = "0.1.2"
+srt-runtime = { version = "=0.14.1", default-features = false, features = ["link"] }
+# Decoding, justified there too, 2026-12-28.
+rusty_aac = "2.3.1"
+rusty_h264-decoder = { version = "1.0.0", features = ["std", "asm"] }
+rusty_h265 = "1.0.0"
+
+[lints]
+workspace = true
