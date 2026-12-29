@@ -88,6 +88,7 @@ jobs:
         with:
           name: srtla-captures
           path: .cache/srtla-captures/
+          retention-days: 3
 
   interop:
     # Upstream sender → our receiver: the same 35 lab scenarios and characterisation tests.
@@ -113,6 +114,7 @@ jobs:
         with:
           name: srtla-captures-freewheel-receiver
           path: .cache/srtla-captures-freewheel-receiver/
+          retention-days: 3
 
   interop-sender:
     # Our sender → upstream receiver: the same 35 lab scenarios and characterisation tests.
@@ -138,6 +140,7 @@ jobs:
         with:
           name: srtla-captures-freewheel-sender
           path: .cache/srtla-captures-freewheel-sender/
+          retention-days: 3
 
   rust-to-rust:
     # Our sender → our receiver: the same 35 lab scenarios, characterisation and end-to-end tests.
@@ -164,6 +167,7 @@ jobs:
         with:
           name: srtla-captures-freewheel
           path: .cache/srtla-captures-freewheel/
+          retention-days: 3
 
   uploads:
     # The recording upload when the box and the server crash, restart or come late: every
