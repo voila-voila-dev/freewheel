@@ -15,7 +15,8 @@ PLAY="$ROOT/target/release/examples/play_camera"
 
 readonly SECONDS_SENT=12 RATE=30
 readonly LAB_IMAGE=freewheel-srtla-lab:latest
-readonly SECRET="a long secret" SECRET_IN_URL="a%20long%20secret"
+# No space: older versions of ffmpeg do not decode them in an address.
+readonly SECRET=a-long-secret
 readonly LATENCY_S=2
 # ffmpeg does not wait, when it ends, for its last datagrams to be sent or sent again: what it sent in its last
 # moments may be missing without it being our doing.
@@ -118,7 +119,7 @@ plays() {
 	STARTED+=("$!")
 	sleep 1
 	for ((returned = 0; returned <= RETURNS; returned++)); do
-		call "flash-$codec.ts" $((PORT + 1)) "&passphrase=$SECRET_IN_URL" 2>> "$RUN/played-$codec.caller.log" || true
+		call "flash-$codec.ts" $((PORT + 1)) "&passphrase=$SECRET" 2>> "$RUN/played-$codec.caller.log" || true
 		sleep 3
 	done
 	stop_all
@@ -138,12 +139,12 @@ check "$(wc -l < "$RUN/sent.pictures" | tr -d ' ') pictures to send" same \
 	"$(sort -u "$RUN/sent.pictures" | wc -l | tr -d ' ')" $((SECONDS_SENT * RATE))
 
 arrives clear "" "" 0
-arrives encrypted "$SECRET" "&passphrase=$SECRET_IN_URL&pbkeylen=32" 0
+arrives encrypted "$SECRET" "&passphrase=$SECRET&pbkeylen=32" 0
 # Heavier losses are for the tests, on a simulated clock: here, a machine that freezes for a second adds its own.
-arrives lossy "$SECRET" "&passphrase=$SECRET_IN_URL" 10
-refused wrong-passphrase "$SECRET" "&passphrase=another%20secret" BADSECRET
+arrives lossy "$SECRET" "&passphrase=$SECRET" 10
+refused wrong-passphrase "$SECRET" "&passphrase=another-secret" BADSECRET
 refused no-passphrase "$SECRET" "" UNSECURE
-refused unwanted-passphrase "" "&passphrase=$SECRET_IN_URL" UNSECURE
+refused unwanted-passphrase "" "&passphrase=$SECRET" UNSECURE
 plays h264 -c:v libx264 -preset veryfast -g "$RATE" -bf 0
 plays h265 -c:v libx265 -preset veryfast -x265-params "keyint=$RATE:bframes=0:log-level=error"
 
