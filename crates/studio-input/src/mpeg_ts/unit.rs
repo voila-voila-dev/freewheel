@@ -13,6 +13,8 @@ pub struct Unit<'a> {
     pub decoded_at: Option<Timestamp>,
     /// Part of it was lost on the way.
     pub damaged: bool,
+    /// Something was lost between the unit before and this one, perhaps whole units.
+    pub after_loss: bool,
     /// Annex B for pictures, ADTS frames for sound.
     pub bytes: &'a [u8],
 }

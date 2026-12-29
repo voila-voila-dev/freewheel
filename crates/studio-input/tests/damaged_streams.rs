@@ -188,3 +188,37 @@ fn a_unit_without_end_is_dropped() {
     reader.finish(&mut |unit| longest = longest.max(unit.bytes.len()));
     assert!(longest <= MAX_UNIT_BYTES);
 }
+
+#[test]
+fn whole_pictures_lost_are_told() {
+    // Small pictures whose headers say their length: a datagram holds several of them.
+    let stream: &[u8] = include_bytes!("fixtures/flash-h264.ts");
+    let datagrams = stream.len().div_ceil(DATAGRAM_BYTES);
+    let mut holes = 0;
+    for lost in 1..datagrams {
+        let mut reader = TsReader::new();
+        let mut before = None;
+        let mut check = |unit: studio_input::mpeg_ts::Unit<'_>| {
+            if !unit.kind.is_picture() {
+                return;
+            }
+            let time = unit.shown_at.unwrap();
+            let apart_us = before
+                .replace(time)
+                .map_or(0, |before| time.microseconds_since(before));
+            if apart_us > 40_000 {
+                holes += 1;
+                assert!(unit.after_loss, "datagram {lost}: {apart_us} us in silence");
+            }
+        };
+        for (index, datagram) in stream.chunks(DATAGRAM_BYTES).enumerate() {
+            if index == lost {
+                reader.lost();
+            } else {
+                reader.receive(datagram, &mut check);
+            }
+        }
+        reader.finish(&mut check);
+    }
+    assert!(holes > 5, "{holes}");
+}

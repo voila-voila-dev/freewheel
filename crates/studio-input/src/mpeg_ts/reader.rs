@@ -66,7 +66,7 @@ impl TsReader {
         self.programs.section.abandon();
         self.streams.section.abandon();
         for stream in [&mut self.pictures, &mut self.sound].into_iter().flatten() {
-            stream.damaged = true;
+            stream.lose();
         }
     }
 
@@ -166,6 +166,14 @@ impl Table {
     }
 }
 
+/// What is known of the unit being received.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Receiving {
+    Nothing,
+    Whole,
+    Damaged,
+}
+
 /// The pictures or the sound, one unit being received.
 #[derive(Debug)]
 struct Stream {
@@ -174,8 +182,11 @@ struct Stream {
     last_counter: Option<u8>,
     /// The unit so far, header included.
     bytes: Vec<u8>,
-    receiving: bool,
-    damaged: bool,
+    receiving: Receiving,
+    /// Something was lost before the unit being received.
+    after_loss: bool,
+    /// Something was lost since that unit began.
+    loss: bool,
 }
 
 impl Stream {
@@ -185,9 +196,17 @@ impl Stream {
             kind,
             last_counter: None,
             bytes: Vec::new(),
-            receiving: false,
-            damaged: false,
+            receiving: Receiving::Nothing,
+            after_loss: false,
+            loss: false,
         }
+    }
+
+    fn lose(&mut self) {
+        if self.receiving == Receiving::Whole {
+            self.receiving = Receiving::Damaged;
+        }
+        self.loss = true;
     }
 
     fn receive(&mut self, packet: &TsPacket<'_>, on_unit: &mut dyn FnMut(Unit<'_>)) {
@@ -197,19 +216,21 @@ impl Stream {
         match continuity(&mut self.last_counter, packet) {
             Continuity::Repeated if self.bytes.ends_with(packet.payload) => return,
             // The same counter on another packet: 15 are missing between the two.
-            Continuity::Repeated | Continuity::Broken => self.damaged = true,
+            Continuity::Repeated | Continuity::Broken => self.lose(),
             Continuity::Follows => {}
         }
         if packet.starts_unit {
             // Whatever is missing is missing from the unit before: this one begins here.
             self.give(on_unit);
             self.bytes.clear();
-            self.receiving = true;
+            self.receiving = Receiving::Whole;
+            self.after_loss = std::mem::take(&mut self.loss);
         }
-        if !self.receiving {
+        if self.receiving == Receiving::Nothing {
             return;
         }
         if self.bytes.len() + packet.payload.len() > MAX_UNIT_BYTES {
+            self.loss = true;
             self.end_unit();
             return;
         }
@@ -225,7 +246,7 @@ impl Stream {
 
     /// Gives the unit received so far, if it is one.
     fn give(&mut self, on_unit: &mut dyn FnMut(Unit<'_>)) {
-        if self.receiving
+        if self.receiving != Receiving::Nothing
             && let HeaderRead::Whole(header) = UnitHeader::read(&self.bytes)
         {
             debug_assert!(header.header_bytes <= MAX_HEADER_BYTES);
@@ -240,7 +261,8 @@ impl Stream {
                     kind: self.kind,
                     shown_at: header.shown_at,
                     decoded_at: header.decoded_at,
-                    damaged: self.damaged || cut_short,
+                    damaged: self.receiving == Receiving::Damaged || cut_short,
+                    after_loss: self.after_loss,
                     bytes: content,
                 });
             }
@@ -250,7 +272,6 @@ impl Stream {
 
     /// Its bytes stay until the next one begins, to know its last packet if it comes twice.
     fn end_unit(&mut self) {
-        self.receiving = false;
-        self.damaged = false;
+        self.receiving = Receiving::Nothing;
     }
 }

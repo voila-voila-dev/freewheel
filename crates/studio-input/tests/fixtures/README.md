@@ -11,3 +11,20 @@ ffprobe -show_entries packet=codec_type,pts,dts,size -of csv=p=0 h264.ts | cut -
 ```
 
 `h265.ts` is the same with `libx265` and `-x265-params`.
+
+`<codec>.pictures.txt` is a checksum of each picture ffmpeg decodes, in the order they are shown:
+
+```sh
+ffmpeg -i h264.ts -map 0:v -pix_fmt yuv420p -fps_mode passthrough -f framecrc - | grep -v '^#' \
+  | awk -F, '{gsub(/ /,""); print $6}' > h264.pictures.txt
+```
+
+`flash-<codec>.ts`: five seconds as a hardware encoder sends them (a keyframe a second, no B-frame, lengths in the
+headers); each second begins with 100 ms of white and of a 1 kHz tone, to measure if they stay together.
+
+```sh
+ffmpeg -f lavfi -i "color=black:s=160x90:r=30,drawbox=c=white:t=fill:enable='lt(mod(t,1),0.1)'" \
+  -f lavfi -i "aevalsrc='0.5*sin(2*PI*1000*t)*lt(mod(t,1),0.1)':s=48000:d=5" -t 5 -c:v libx264 -preset veryfast \
+  -x264-params keyint=30:min-keyint=30:scenecut=0:bframes=0:ref=1:aud=1:repeat-headers=1 -pix_fmt yuv420p \
+  -c:a aac -b:a 96k -omit_video_pes_length 0 -f mpegts flash-h264.ts
+```
