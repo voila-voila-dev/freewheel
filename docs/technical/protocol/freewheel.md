@@ -544,10 +544,13 @@ only when no chunk is ready), and none starts while the upload has a backlog: th
 every link's spare room itself, so what a link delivers is what it carries, and a run would
 only stop the upload for the run and its settling, a third of every second (CI 45253171813:
 `trace-drive` drained at 2.7 of its 3.96 Mbit/s). A link back from a stall is still probed at
-once. With the upload on, packets that ACKs (of keepalives) pass for `LOSS_TIMEOUT_MS` without
+once. Packets that ACKs (of keepalives) pass for 1.5 s (`LOSS_TIMEOUT_MS` with the upload on) without
 taking out of flight are lost: the last ones sent as a link went quiet (a dead second of
 `trace-drive`, shorter than a stall) would otherwise fill its window for good, and nothing would
-be sent to find out (CI 45278362883: a link carried nothing for the whole drain). Tests:
+be sent to find out (CI 45278362883: a link carried nothing for the whole drain). Until
+2026-12-29 this held with the upload on only: CI 52391266219 (`varying-bandwidth`, 2 runs of 3),
+the stream's first burst lost its last packets on link 1, which then got nothing for 55 s, 147
+and 171 frames lost once link 2 weakened. Tests:
 `tests/recording_upload.rs` (scripted ACKs: losses, another link's ACK, an outage of every link
 with each chunk delivered exactly once, timeouts, late deliveries, the window, the tail,
 wrapping sequences), `tests/freewheel_recording.rs` (the real sender and receiver on the
@@ -557,7 +560,7 @@ a backlog filling links that probing would interrupt, chunks lost as a link goes
 link whose capacity drops at once), and `tests/freewheel_zero_allocations.rs` with probing and the
 upload on.
 
-Off, both sides are step 5's to the bit: `tests/freewheel_recording_off.rs` digests every
+Off, both sides are step 5's to the bit (but for the link above taken back): `tests/freewheel_recording_off.rs` digests every
 datagram either side sends, with its time and link, over a simulated run with probing, an outage
 of every link and SRT answers, and compares it with the digest of step 5's code.
 

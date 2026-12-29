@@ -12,7 +12,8 @@ use freewheel_noise::BoxKeys;
 
 use super::limits::{
     HOUSEKEEPING_PERIOD_US, JOIN_RETRY_US, KEEPALIVE_IDLE_US, MAX_EXPECTED_ARRIVAL_US,
-    MAX_OVERFLOW_ARRIVAL_US, OPEN_RETRY_US, STALL_MAX_US, STALL_MIN_US, STALL_RTT_MULTIPLE,
+    MAX_OVERFLOW_ARRIVAL_US, OPEN_RETRY_US, STALE_IN_FLIGHT_US, STALL_MAX_US, STALL_MIN_US,
+    STALL_RTT_MULTIPLE,
 };
 use super::link::Link;
 use super::link_estimate::wrapped_us;
@@ -83,9 +84,9 @@ pub struct Sender {
     spare_base_rtt_window_us: u64,
     spare_gain_bytes: u64,
     spare_idle_live_bps: u64,
-    /// With the upload on, packets ACKs pass for this long are lost
-    /// ([`RecordingSettings::loss_timeout_us`]); `None` with the upload off, as in step 5.
-    stale_in_flight_us: Option<u64>,
+    /// Packets ACKs pass for this long are lost: [`STALE_IN_FLIGHT_US`], or the upload's
+    /// [`RecordingSettings::loss_timeout_us`] once it is on.
+    stale_in_flight_us: u64,
     /// The live traffic of the last second, for the upload's queue target.
     live_activity: LiveActivity,
 }
@@ -133,7 +134,7 @@ impl Sender {
             spare_base_rtt_window_us: 0,
             spare_gain_bytes: 0,
             spare_idle_live_bps: 0,
-            stale_in_flight_us: None,
+            stale_in_flight_us: STALE_IN_FLIGHT_US,
             live_activity: LiveActivity::new(),
         }
     }
@@ -191,7 +192,7 @@ impl Sender {
         self.spare_base_rtt_window_us = settings.base_rtt_window_us;
         self.spare_gain_bytes = settings.window_gain_chunks * settings.chunk_bytes as u64;
         self.spare_idle_live_bps = settings.idle_live_bps;
-        self.stale_in_flight_us = Some(settings.loss_timeout_us);
+        self.stale_in_flight_us = settings.loss_timeout_us;
     }
 
     /// The recording upload, if enabled.
@@ -457,12 +458,10 @@ impl Sender {
         let left_flight_bytes = link.in_flight.acknowledge(ack.timing.largest_sequence);
         if left_flight_bytes > 0 || link.in_flight.is_empty() {
             link.in_flight_progress_us = now_us;
-        } else if stale_in_flight_us
-            .is_some_and(|stale_us| now_us.saturating_sub(link.in_flight_progress_us) > stale_us)
-        {
+        } else if now_us.saturating_sub(link.in_flight_progress_us) > stale_in_flight_us {
             // ACKs keep coming (for keepalives) and none takes these packets out: they
             // were lost, the last ones sent before the link went quiet. Kept, they would
-            // fill the upload's window for good, and nothing would be sent to find out.
+            // fill its window for good, and nothing would be sent to find out.
             link.in_flight.clear();
             link.in_flight_progress_us = now_us;
         }
