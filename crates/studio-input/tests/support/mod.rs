@@ -195,7 +195,7 @@ impl TestCaller {
         );
     }
 
-    fn receive(&mut self, now: Duration, datagram: &[u8]) {
+    pub fn receive(&mut self, now: Duration, datagram: &[u8]) {
         if let Some(link) = &mut self.link {
             let _ = link.on_datagram(datagram, time(now));
             return;
@@ -223,7 +223,7 @@ impl TestCaller {
     }
 
     /// Does what a millisecond asks for, and gives what leaves.
-    fn wake(&mut self, now: Duration) -> Vec<Vec<u8>> {
+    pub fn wake(&mut self, now: Duration) -> Vec<Vec<u8>> {
         if let Some(link) = &mut self.link {
             let _ = link.poll(time(now));
             let _ = link.poll_io(time(now), &mut self.sent);

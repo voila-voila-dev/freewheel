@@ -9,6 +9,7 @@ rust-version.workspace = true
 # SRT, justified in `docs/technical/decisions.md`, 2026-12-29. Its versions break each other: the
 # exact one that was measured.
 [dependencies]
+studio = { path = "../studio" }
 studio-composition = { path = "../studio-composition" }
 broadcast-core = "0.1.2"
 srt-runtime = { version = "=0.14.1", default-features = false, features = ["link"] }
