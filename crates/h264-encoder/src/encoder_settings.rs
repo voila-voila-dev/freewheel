@@ -1,8 +1,19 @@
 //! What the encoder is opened with.
 
+/// Who the stream is for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Purpose {
+    /// The lab: pictures come out at once, and a new bitrate is followed within a frame or two.
+    Lab,
+    /// `YouTube`, Twitch: a better picture and a constant bitrate, a few pictures late.
+    Platforms,
+}
+
 /// Picture size, frame rate, keyframe interval and the starting bitrate.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct EncoderSettings {
+    /// Who the stream is for.
+    pub purpose: Purpose,
     /// Width, in pixels (even).
     pub width: u32,
     /// Height, in pixels (even).

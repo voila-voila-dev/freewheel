@@ -1,8 +1,9 @@
 //! The encoder opens, encodes, and follows a new bitrate (skipped when built without libx264).
 
-use h264_encoder::{Encoder, EncoderError, EncoderSettings};
+use h264_encoder::{Encoder, EncoderError, EncoderSettings, Purpose};
 
 const SETTINGS: EncoderSettings = EncoderSettings {
+    purpose: Purpose::Lab,
     width: 320,
     height: 240,
     fps: 30,
@@ -30,7 +31,8 @@ fn frame(index: i64) -> Vec<u8> {
 fn encoded_bytes(encoder: &mut Encoder, from: i64, frames: i64) -> usize {
     let mut out = vec![0u8; 1 << 20];
     (from..from + frames)
-        .map(|index| encoder.encode(&frame(index), index, &mut out).unwrap_or(0))
+        .filter_map(|index| encoder.encode(&frame(index), index, &mut out).ok()?)
+        .map(|picture| picture.bytes)
         .sum()
 }
 
@@ -41,8 +43,8 @@ fn encodes_annex_b_and_follows_a_lower_bitrate() {
         other => other.unwrap_or_else(|error| unreachable!("{error}")),
     };
     let mut out = vec![0u8; 1 << 20];
-    let first = encoder.encode(&frame(0), 0, &mut out).unwrap_or(0);
-    assert!(first > 0);
+    let first = encoder.encode(&frame(0), 0, &mut out).ok().flatten();
+    assert!(first.is_some_and(|picture| picture.bytes > 0 && picture.keyframe));
     assert_eq!(&out[..4], &[0, 0, 0, 1], "Annex B start code");
     let high = encoded_bytes(&mut encoder, 1, FRAMES);
     assert_eq!(encoder.set_bitrate_bps(300_000), Ok(()));
@@ -64,6 +66,45 @@ fn follows_a_higher_bitrate_within_a_second() {
     // The second after the raise: at least 90 % of 2 Mbit/s (x264's ABR made 0.3 Mbit/s).
     let back_bits = encoded_bytes(&mut encoder, 7 * 30, 30) * 8;
     assert!(back_bits >= 1_800_000, "{back_bits} bits");
+}
+
+#[test]
+fn for_platforms_the_bitrate_is_constant_and_keyframes_come_at_their_time() {
+    let settings = EncoderSettings {
+        purpose: Purpose::Platforms,
+        bitrate_bps: 1_000_000,
+        ..SETTINGS
+    };
+    let Ok(mut encoder) = Encoder::open(settings) else {
+        return;
+    };
+    let mut out = vec![0u8; 1 << 20];
+    // Moving, then still from the picture 150 on, as a waiting scene.
+    let pictures: Vec<_> = (0..450)
+        .filter_map(|index| {
+            encoder
+                .encode(&frame(index.min(150)), index, &mut out)
+                .unwrap_or_else(|error| unreachable!("{error}"))
+        })
+        .collect();
+    for (before, after) in pictures.iter().zip(&pictures[1..]) {
+        assert!(before.decoded_at < after.decoded_at);
+    }
+    assert!(pictures.iter().all(|one| one.decoded_at <= one.shown_at));
+    let keyframes = pictures.iter().filter(|one| one.keyframe);
+    assert!(keyframes.clone().all(|one| one.shown_at % 60 == 0));
+    assert_eq!(
+        keyframes.count(),
+        pictures.iter().filter(|one| one.shown_at % 60 == 0).count()
+    );
+    let bits = |from: usize| pictures[from..from + 90].iter().map(|one| one.bytes * 8);
+    for from in [30, 300] {
+        let bps = bits(from).sum::<usize>() / 3;
+        assert!(
+            (900_000..1_100_000).contains(&bps),
+            "{bps} bit/s from {from}"
+        );
+    }
 }
 
 #[test]

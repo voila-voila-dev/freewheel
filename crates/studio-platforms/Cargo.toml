@@ -1,0 +1,16 @@
+[package]
+name = "studio-platforms"
+description = "freewheel studio: sends each output to YouTube, Twitch or any RTMP server (docs/technical/studio.md)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+# TLS only, justified in `docs/technical/decisions.md`, 2026-12-28.
+[dependencies]
+rustls = { version = "0.23.49", default-features = false, features = ["ring", "std", "tls12"] }
+studio-encoding = { path = "../studio-encoding" }
+webpki-roots = "1.0.12"
+
+[lints]
+workspace = true

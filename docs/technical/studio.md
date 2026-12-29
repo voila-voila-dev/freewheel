@@ -2,7 +2,7 @@
 
 Our own live studio, in Rust: scenes, sound, encoding and sending to the platforms, without a screen and without ffmpeg. It runs on a server or on a computer, and is controlled from anywhere.
 
-Validated by Emilien on 2026-12-28. Version 1 is [M2](plans/m2.md), under way: `crates/studio` decides what each output shows, `crates/studio-composition` makes its picture and its sound; nothing is received nor sent yet.
+Validated by Emilien on 2026-12-28. Version 1 is [M2](plans/m2.md), under way: `crates/studio` decides what each output shows, `crates/studio-composition` makes its picture and its sound, `crates/studio-encoding` encodes them, `crates/studio-platforms` sends them to YouTube and Twitch; nothing is received yet, and no real platform was tried.
 
 ## The idea
 
