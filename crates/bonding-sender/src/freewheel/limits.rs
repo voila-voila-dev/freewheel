@@ -23,6 +23,11 @@ pub const STALL_MIN_US: u64 = 300_000;
 /// ...and never later than this, even when a bloated queue has stretched the RTT: a link
 /// silent for a second is not carrying the live stream.
 pub const STALL_MAX_US: u64 = 1_000_000;
+/// Packets a link's ACKs (of keepalives) pass for this long without taking them out of flight
+/// are lost, the last ones it was given: kept, they would fill its window for good, and a
+/// healthy link would never be given anything again (CI 52391266219). Beyond the longest stall,
+/// so nothing that may still arrive is counted out.
+pub const STALE_IN_FLIGHT_US: u64 = 1_500_000;
 /// A live packet expected to arrive later than this is dropped at the box instead of being
 /// queued in a modem: half of SRT's 2 s latency, so one retransmission still fits. Queuing it
 /// would only delay every packet behind it (`trace-drive`: seconds of stale queue after an

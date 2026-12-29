@@ -130,6 +130,40 @@ fn leaves_a_dead_link_and_takes_it_back_when_it_returns() {
     );
 }
 
+/// CI 52391266219: the last packets of the stream's first burst lost on one link, which then got
+/// nothing for the rest of the ride, 55 s, even once the other could not carry the stream.
+#[test]
+fn takes_back_a_link_that_lost_the_last_packets_it_was_given() {
+    let mut network = Network::new(&[
+        LinkSpec::new(20 * MS, 4 * MBPS),
+        LinkSpec::new(20 * MS, 8 * MBPS),
+    ]);
+    network.run(500 * MS, 0);
+    // Shorter than a stall: the link is still in use, its window full of packets that are gone.
+    network.set_uplink_lost(0, true);
+    network.run(150 * MS, 3 * MBPS);
+    network.set_uplink_lost(0, false);
+    network.run(3 * S, 3 * MBPS);
+    assert!(network.usable(0), "the link never stalled");
+    network.take_data_counts();
+    network.run(2 * S, 3 * MBPS);
+    let counts = network.take_data_counts();
+    assert!(counts[0] * 3 > counts[1], "back in use: {counts:?}");
+
+    network.set_rate(1, MBPS / 2);
+    network.run(2 * S, 3 * MBPS);
+    let (sent, delivered) = (network.sent(), network.delivered().len());
+    network.run(5 * S, 3 * MBPS);
+    let (sent, delivered) = (
+        u64::from(network.sent() - sent),
+        (network.delivered().len() - delivered) as u64,
+    );
+    assert!(
+        100 * delivered > 97 * sent,
+        "it carries the stream when the other cannot: {delivered} of {sent}"
+    );
+}
+
 #[test]
 fn moves_traffic_off_a_link_whose_capacity_collapses() {
     let mut network = Network::new(&[
