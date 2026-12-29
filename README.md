@@ -46,6 +46,7 @@ live studio. Written from scratch, wire-compatible with [BELABOX](https://github
 | `labs/srtla-capture` | Docker lab running upstream SRTLA to capture its behaviour | — |
 | `labs/codecs` | Measures decoding, encoding and composition on real video | — |
 | `labs/platforms` | Has ffmpeg and a real RTMP server judge what the studio sends, one of them going down | — |
+| `labs/camera` | Has ffmpeg send a camera's stream over SRT, through a bad network too, and checks every picture received | — |
 | `hardware/` | Enclosure and custom boards | — |
 | `docs/` | Architecture, testing strategy, decisions | — |
 

@@ -7,7 +7,7 @@ version = "0.0.0"
 edition = "2024"
 license = "MIT"
 repository = "https://github.com/voila-voila-dev/freewheel"
-rust-version = "1.94"
+rust-version = "1.95"
 
 # No third-party crates unless a decision in docs/technical/decisions.md says otherwise.
 [workspace.dependencies]

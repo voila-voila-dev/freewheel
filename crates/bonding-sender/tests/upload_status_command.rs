@@ -29,7 +29,7 @@ fn it_says_where_the_upload_stands_or_that_nobody_does() -> Result<(), Box<dyn E
     fs::write(&path, UploadStatus::default().encode())?;
     // Fresh for a while, however slow this machine is.
     let file = fs::File::options().write(true).open(&path)?;
-    file.set_modified(SystemTime::now() + Duration::from_secs(60))?;
+    file.set_modified(SystemTime::now() + Duration::from_mins(1))?;
     let fresh = run(Some(&path))?;
     assert_eq!(said(&fresh), "No network, no recording.\n");
     assert!(fresh.status.success());

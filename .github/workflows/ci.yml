@@ -310,6 +310,21 @@ jobs:
             .cache/platforms/run/sent
             .cache/platforms/run/*/log
 
+  camera:
+    # What a camera sends over SRT (M2 step 5): ffmpeg with libsrt calls, the studio listens, through a
+    # network that loses 10 % too. Every picture must arrive as it was sent.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg shellcheck
+      - run: shellcheck labs/camera/run.sh
+      - run: labs/camera/run.sh
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: camera
+          path: .cache/camera/run/*.log
+
   codec-bench:
     # What the studio's video would cost (M2 step 1): its decoders, libx264's presets,
     # a scene of four layers. On x64, like the server, and on ARM64. A measure, but for the last

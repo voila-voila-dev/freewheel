@@ -366,11 +366,9 @@ impl Sender {
             .since_us
             .map_or(0, |since_us| now_us.saturating_sub(since_us));
         let rate = |bytes: u64| {
-            if period_us == 0 {
-                0
-            } else {
-                bytes * BITS_PER_BYTE * MICROSECONDS_PER_SECOND / period_us
-            }
+            (bytes * BITS_PER_BYTE * MICROSECONDS_PER_SECOND)
+                .checked_div(period_us)
+                .unwrap_or(0)
         };
         if let Some(probing) = &mut self.probing
             && period_us > 0

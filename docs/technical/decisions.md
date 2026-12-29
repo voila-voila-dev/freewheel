@@ -86,12 +86,13 @@ One line per decision, newest last. A third-party dependency needs an entry here
 - 2026-12-28 — What platforms get (M2 step 4): `libx264` `veryfast`, High, two B-frames, a keyframe every 2 s and nowhere else, BT.709 said in the stream, constant bitrate padded when the picture is still, since a waiting scene that sends nothing looks like a dying stream. The encoder looks ahead, which delays the stream by some 25 pictures on 8 cores (0.8 s at 30 a second).
 - 2026-12-28 — A platform that fails (M2 step 4): each has a thread, a queue and a connection of its own, and packets are shared, not copied, between queues. Too slow, it loses pictures until the next keyframe once 4 s wait, the sound going on; taking nothing for 10 s, it is left. It is tried again after 1, 2, 4, 8 then every 10 s, for ever: only a person ends a live. A stream key is typed apart from the address, never written in a log, an error or a status, and removed from what a server answers.
 - 2026-12-29 — A link whose last packets were lost is taken back after 1.5 s, recording upload on or off (`STALE_IN_FLIGHT_US`). The rule existed with the upload on only, to keep the transport step 5's to the bit without it; without it a healthy link could be left out for the whole ride (CI 52391266219: 2 runs of 3 of `varying-bandwidth`, 1986 kbit/s intact against the baseline's 3024). 1.5 s: beyond the longest stall, so nothing that may still arrive is counted out.
+- 2026-12-29 — SRT, listening side: `srt-runtime` (MIT or Apache-2.0), without its sockets and without Tokio, pinned to the exact version measured (`=0.14.1`) and hidden behind `studio-input`'s `srt` module, so that it can be changed. No `unsafe`, no clock and no socket of its own. ffmpeg with `libsrt` calling, through a relay that loses packets both ways, 2 s of latency: no picture lost but in the last second at 10 %, and in 20 runs out of 21 at 20 % (the other lost 58 pictures, on a busy machine; not reproduced, though freezing the relay for a second does lose some); on a simulated network, not one packet of 960 000 up to 30 %. Its weak side: one author, six months old, versions that break each other, some forty crates in the tree. Set aside: `libsrt` through our own FFI (C, open to the internet, a heap overflow before any passphrase in 2026, CVE-2026-55869), `srt-protocol` 0.5.1 (threw away packets it had received past a hole, still lost pictures at 20 %), `kodecs-srt` 0.8.3 (a month old, 63 000 generated lines with `unsafe`).
+- 2026-12-29 — Rust 1.95 for the whole workspace: `srt-runtime` asks for it.
 
 ## Open
 
 - Which company owns freewheel (IP, sales): Hopla LLC (US) or VOILA DEVELOPMENT (France).
 
-- SRT: thin own FFI to `libsrt` vs a pure-Rust implementation.
 - GStreamer from Rust: own FFI vs `gstreamer-rs` (would need an entry here).
 - D-Bus for NetworkManager / ModemManager from Bun: own minimal client vs a library.
 - OS image and updates: base system, signed A/B updates pushed from the server.
