@@ -1,0 +1,132 @@
+{
+	"version": 1,
+	"picturesPerSecond": 30,
+	"live": {
+		"startsWithACamera": true,
+		"endsAfterSecondsWithoutCamera": 900
+	},
+	"cameras": [
+		{
+			"id": "bike",
+			"name": "Bike",
+			"inputs": ["freewheel", "srtla"]
+		}
+	],
+	"values": [],
+	"lists": [],
+	"scenes": [
+		{
+			"id": "camera",
+			"name": "camera",
+			"width": 1280,
+			"height": 720,
+			"layers": [
+				{
+					"name": "All",
+					"source": {
+						"kind": "camera",
+						"camera": "bike"
+					},
+					"placement": {
+						"x": 0,
+						"y": 0,
+						"width": 1280,
+						"height": 720,
+						"rotationDegrees": 0,
+						"crop": {
+							"left": 0,
+							"top": 0,
+							"right": 0,
+							"bottom": 0
+						}
+					},
+					"visible": true,
+					"opacity": 1,
+					"volume": 1
+				}
+			],
+			"music": null
+		},
+		{
+			"id": "waiting",
+			"name": "waiting",
+			"width": 1280,
+			"height": 720,
+			"layers": [
+				{
+					"name": "All",
+					"source": {
+						"kind": "color",
+						"color": "#ffffff"
+					},
+					"placement": {
+						"x": 0,
+						"y": 0,
+						"width": 1280,
+						"height": 720,
+						"rotationDegrees": 0,
+						"crop": {
+							"left": 0,
+							"top": 0,
+							"right": 0,
+							"bottom": 0
+						}
+					},
+					"visible": true,
+					"opacity": 1,
+					"volume": 1
+				}
+			],
+			"music": null
+		},
+		{
+			"id": "private",
+			"name": "private",
+			"width": 1280,
+			"height": 720,
+			"layers": [
+				{
+					"name": "All",
+					"source": {
+						"kind": "color",
+						"color": "#000000"
+					},
+					"placement": {
+						"x": 0,
+						"y": 0,
+						"width": 1280,
+						"height": 720,
+						"rotationDegrees": 0,
+						"crop": {
+							"left": 0,
+							"top": 0,
+							"right": 0,
+							"bottom": 0
+						}
+					},
+					"visible": true,
+					"opacity": 1,
+					"volume": 1
+				}
+			],
+			"music": null
+		}
+	],
+	"outputs": [
+		{
+			"id": "stream",
+			"name": "Stream",
+			"width": 1280,
+			"height": 720,
+			"volume": 1,
+			"scenes": {
+				"kind": "own",
+				"first": "camera",
+				"waiting": "waiting",
+				"private": "private"
+			}
+		}
+	],
+	"events": [],
+	"cues": []
+}

@@ -1,0 +1,17 @@
+[package]
+name = "freewheel-studio"
+description = "freewheel studio, the program: from the cameras to the platforms (docs/technical/studio.md)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+studio = { path = "../studio" }
+studio-composition = { path = "../studio-composition" }
+studio-encoding = { path = "../studio-encoding" }
+studio-input = { path = "../studio-input" }
+studio-platforms = { path = "../studio-platforms" }
+
+[lints]
+workspace = true

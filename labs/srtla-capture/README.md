@@ -70,7 +70,7 @@ FREEWHEEL_CAPTURES_DIR=$PWD/.cache/srtla-captures-freewheel-sender cargo test --
 ```
 
 `run-all.sh` builds `bonding-receiver` and `bonding-sender` for Linux in
-`rust:1.94.0-slim-trixie` (the lab's Debian), mounts them at `/opt/freewheel`, and the
+`rust:1.95.0-slim-trixie` (the lab's Debian), mounts them at `/opt/freewheel`, and the
 scenarios start ours in place of `srtla_rec` (`RECEIVER=freewheel`) or `srtla_send`
 (`SENDER=freewheel`), with the same command line. One side changed at a time is an interop
 test ("upstream sender → our receiver", "our sender → upstream receiver"); both set gives

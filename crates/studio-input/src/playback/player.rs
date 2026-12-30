@@ -17,6 +17,8 @@ pub struct Player {
     pictures: PictureQueue,
     sound: SoundQueue,
     samples: Vec<Sample>,
+    is_new: bool,
+    is_heard: bool,
 }
 
 /// What a camera gives for one moment.
@@ -61,17 +63,23 @@ impl Player {
         self.clock.advance(now_us);
         let media_us = self.clock.media_us();
         let moment_us = samples as u64 * 1_000_000 / SAMPLES_PER_SECOND;
-        let is_new = self
+        self.is_new = self
             .pictures
             .show(media_us, i64::try_from(moment_us).unwrap_or(0));
         self.samples.resize(samples, [0.0; 2]);
-        let is_heard = self
+        self.is_heard = self
             .sound
             .play(media_us, self.clock.is_holding(), &mut self.samples);
+        self.last_played()
+    }
+
+    /// What [`play`](Self::play) gave last.
+    #[must_use]
+    pub fn last_played(&self) -> Played<'_> {
         Played {
             picture: self.pictures.shown(),
-            is_new,
-            sound: is_heard.then_some(self.samples.as_slice()),
+            is_new: self.is_new,
+            sound: self.is_heard.then_some(self.samples.as_slice()),
         }
     }
 }

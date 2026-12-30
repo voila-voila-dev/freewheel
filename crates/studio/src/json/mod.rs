@@ -6,7 +6,7 @@ mod parse;
 mod value;
 mod write;
 
-pub(crate) use fields::{Fields, elements};
+pub use fields::{Fields, elements};
 pub use json_error::JsonError;
 pub use parse::{MAX_DEPTH, parse};
 pub use value::Json;
