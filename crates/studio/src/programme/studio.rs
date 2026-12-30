@@ -285,6 +285,12 @@ impl Studio {
         Some(&self.moment)
     }
 
+    /// The last moment made; before the first one of a live, what it starts from.
+    #[must_use]
+    pub const fn moment(&self) -> &Moment {
+        &self.moment
+    }
+
     /// The place of the value `id`, and what is said of it in the show.
     pub(super) fn slot(&self, id: &Id) -> Option<(usize, &ValueSlot)> {
         let mut slots = self.show.values().iter().enumerate();

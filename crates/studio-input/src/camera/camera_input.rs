@@ -73,6 +73,12 @@ impl CameraInput {
     pub fn player(&self) -> MutexGuard<'_, Player> {
         lock(&self.player)
     }
+
+    /// The same, to keep.
+    #[must_use]
+    pub fn shared_player(&self) -> Arc<Mutex<Player>> {
+        Arc::clone(&self.player)
+    }
 }
 
 impl Drop for CameraInput {

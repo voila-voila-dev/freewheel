@@ -1,0 +1,32 @@
+{
+	"version": 1,
+	"show": "show.json",
+	"media": "media",
+	"state": "state.json",
+	"inputs": [
+		{
+			"id": "freewheel",
+			"listen": "127.0.0.1:5002",
+			"passphraseFile": null
+		},
+		{
+			"id": "srtla",
+			"listen": "127.0.0.1:5003",
+			"passphraseFile": "passphrase"
+		}
+	],
+	"outputs": [
+		{
+			"id": "stream",
+			"pictureBps": 3000000,
+			"soundBps": 128000,
+			"platforms": [
+				{
+					"name": "lab",
+					"address": "rtmp://127.0.0.1:1935/live",
+					"keyFile": "key"
+				}
+			]
+		}
+	]
+}
