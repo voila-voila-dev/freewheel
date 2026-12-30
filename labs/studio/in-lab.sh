@@ -226,6 +226,9 @@ scenario_dead_zone_srtla() { cut_for srtla 25; }
 scenario_receiver_restart_freewheel() { restart_receiver freewheel; }
 scenario_receiver_restart_srtla() { restart_receiver srtla; }
 
+# on_air_through: the way whose pictures are on air.
+on_air_through() { sed -n 's/^[0-9]* camera bike through //p' "$OUT/studio.log" | tail -1; }
+
 # Both ways at once: the one on air is cut, the other takes over.
 scenario_both_ways() {
 	start_server
@@ -233,15 +236,18 @@ scenario_both_ways() {
 	start_way srtla "$PASSPHRASE" 3 4
 	film freewheel srtla
 	sleep 14
-	cut_link 1
-	cut_link 2
+	# The first that came is on air, whichever it is.
+	local first other links
+	first=$(on_air_through)
+	if [ "$first" = freewheel ]; then other=srtla links="1 2"; else other=freewheel links="3 4"; fi
+	for link in $links; do cut_link "$link"; done
 	sleep 15
 	finish
 	never_stops 1
 	check "one single stream" same "$(streams)" 1
 	check "no waiting scene" same "$(waiting "$OUT/platform.1.ts")" ""
-	check "the camera went from one way to the other" same \
-		"$(sed -n 's/^[0-9]* camera bike //p' "$OUT/studio.log" | tr '\n' ' ')" "away through freewheel through srtla "
+	check "the camera went from one way to the other, $first then $other" same \
+		"$(sed -n 's/^[0-9]* camera bike //p' "$OUT/studio.log" | tr '\n' ' ')" "away through $first through $other "
 }
 
 # A stranger, or a mistake: SRTLA lets anybody in, the studio does not.
