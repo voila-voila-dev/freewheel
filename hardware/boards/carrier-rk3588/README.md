@@ -13,8 +13,15 @@ Designed in KiCad, starting from Forlinx's reference carrier (OK3588J-C). Protot
   - [x] NVMe, USB (camera + mic), Sensors and UI sheets, rev 0.1: ERC clean, every pin checked in the netlist
   - [x] Module and Wi-Fi sheets, rev 0.1 (2026-11-25): every host-side net now lands on a module pin. ERC: 0 violations on the whole schematic. Netlist checked pin by pin against the Forlinx table (100 GND, 7 VSYS, 82 signals)
 - [x] Placement preview, rev 0.3 (`carrier-rk3588.kicad_pcb`): 291 footprints shelf-packed on a 210 × 150 mm placeholder (not routed); the 4 module connectors and the 4 M2 screws are at their exact Forlinx positions. JLCPCB 6-layer rules (0.09 mm track/space, 0.15 mm drill) in the project file. DRC: no error besides the unrouted connections
-- [ ] Placement against the enclosure (enclosure concept v0.1 in `hardware/enclosure/box-v0.1`: board 165 × 95 mm, upside down on an aluminium heat-sink base)
-- [ ] Layout (6 layers, impedance-controlled)
+- [x] Placement against the enclosure, rev 0.5 (2026-12-20, box v0.2): 165 x 95 mm, 4 mm corner radius, all 306 parts of the schematic placed. DRC: no error besides the 499 unrouted connections; schematic parity: 0 difference
+  - Back side (under the cover, validated 2026-12-20): both SIM holders with their ESD parts, MASKROM and RESET buttons, debug UART, status LED, SSD nut. The board hangs component side down, so a SIM on the front would mean taking the box apart in every country. Two-sided assembly: roughly +33 $ per order (setup + stencil, third-party figures, to confirm on the JLCPCB quote)
+  - Pin distances reviewed (`generator/audit.py`): added C702 (10 uF input capacitor of U704, missing from rev 0.1, required by the SY6280 datasheet); modem 1 buck turned so its feedback parts sit 1.2-1.9 mm from the pin (was 3.4-4.5)
+  - SSD: single-sided cards only, nothing under it (0.38 mm gap). Modem zones: 0402 only under the cards
+  - M.2 screws, 40 mm (42 mm cards) and 28 mm (30 mm card) from the socket posts, all M2 x 4: modems on 1.5 mm nuts (slot floor 1.47 mm); Wi-Fi on a 4 mm nut (slot floor 3.90 mm, not 3.2 as first read); SSD nut soldered on the back, M2 washer 0.3 mm between card and board
+  - MH1-MH6: plated, tied to GND, so the aluminium base is the shield (bare aluminium under the 6 pads, no anodising there)
+- [ ] Layout (6 layers, impedance-controlled), scripted in `generator/route.py` (run after `place.py`)
+  - [x] High-speed nets, 2026-12-20: SSD PCIe 3.0 x4, Wi-Fi PCIe 2.0 x1 + its clock, camera USB 3 (both pairs), the three 100 MHz HCSL clocks. Every pair has 0 skew (bumps at 45°, F.Cu stubs and vias counted). DRC: no error besides the unrouted connections
+  - [ ] USB 2 pairs (modems, mic, camera, USB-C), power islands on In4, the rest of the nets, GND pours and stitching
 - [ ] Review (DRC, JLCPCB DFM, a second pair of eyes)
 - [ ] Order 5 boards, assembled
 
@@ -142,7 +149,7 @@ Two Quectel EM060K-GL (LTE Cat 6, M.2 3042 Key B) on USB 2.0. Source: Quectel EM
 
 Footprints (`freewheel.pretty`, not in KiCad's library): converted from the JLCPCB/EasyEDA footprints with `easyeda_fp.py`, coordinates rounded to 0.01 mm, then checked against the maker drawings. M.2: the maker drawing is a bottom view (posts and pins drawn solid), so it is the mirror of the top-view footprint; pin 1 on the small-post side, even row on the post side, card extends towards +Y; mounting pads 76/77 to tie to GND when routing. SIM: pad 8 = S/W (normally open, closes to C5 with a card), pads 9–11 = shell.
 
-Still to do: M.2 standoff (SMT M2 nut, e.g. SMTSO2020CTJ C2915626, height to match the socket), the modem antenna cable route in the enclosure.
+Card screws: H101, H201, SMT nut M2 × 1.5 (C2916320). Still to do: the modem antenna cable route in the enclosure.
 
 ## NVMe (`nvme.kicad_sch`)
 
@@ -188,7 +195,7 @@ Sources: Forlinx Resource Center, OK3588-C & OK3588-C21 (2026-11-25): carrier sc
 - 4× Hirose DF40C-100DP-0.4V(51): LU (J801), LD (J802), RU (J803), RD (J804). Land pattern copied from the Forlinx PCB (pads 0.2 × 0.7 mm, rows 3.1 mm apart, 4 mount pads 1.0 × 0.5 mm, unconnected as on theirs). Positions from the module centre: LU (-22, -17), RU (+22, -17), LD (-21.5, +17), RD (+21.5, +17), all rotated 90°. Module 50 × 68 mm, 4× M2 at (±23, ±32): anti-loosening screws, 0.15 N·m (Forlinx vibration test: 10-150 Hz, 5 g, 3 axes)
 - Power: VCC12V_DCIN (7 pins, 5-13 V on our wide-input version) = VSYS, 3× 22 µF. CARRIER_BOARD_EN (3.3 V, 10 k pull-up on the module) now drives the EN of the 3.3 V and 5 V bucks (10 k / 100 k), as the Forlinx carrier does: no carrier rail before the module is up
 - IO voltage: every 3.3 V signal sits on a 3.3 V bank (PMUIO2, VCCIO5, VCCIO6). The 1.8 V banks only carry the Bluetooth UART and wake lines, 1.8 V on the M.2 card too
-- PCIe 3.0 clock: the RK3588 PCIe3 PHY takes an external 100 MHz clock (REFCLK_IN). PI6C557-05 + 25 MHz crystal as Forlinx: CLK0 to the NVMe slot, CLK1 to PORT0, CLK2 to PORT1, 33 Ω series, 49.9 Ω to GND. Own AMS1117-3.3 from +5V (Forlinx: SGM2034)
+- PCIe 3.0 clock: the RK3588 PCIe3 PHY takes an external 100 MHz clock (REFCLK_IN). PI6C557-05 + 25 MHz crystal as Forlinx: CLK0 to the NVMe slot, CLK1 to PORT0, CLK2 to PORT1, 33 Ω series, 49.9 Ω to GND right after it (source termination). Own AMS1117-3.3 from +5V (Forlinx: SGM2034)
 - Boot: MASKROM button on BOOT_SARADC_IN0 (RD28), RESET button on RESET_L (LD100). VBUSDET of both OTG controllers tied high (4.7 k + 100 nF, Forlinx)
 - Flashing through the mic port is safe for the 5 V rail: the SY6280 blocks reverse current when disabled ("At shutdown, OUT can be forced higher than IN", datasheet Rev 0.3), and MIC_VBUS_EN is pulled low in maskrom. Its 150 Ω output discharge draws ~33 mA from the PC meanwhile
 - Module fixing: 4× SMT nut M2 × 1.5 mm (SMTSO2015CTJ, LCSC C2916320, H801-H804, soldered by JLCPCB; 1.5 mm = DF40 mated height) at the module corners. Screws (not assembled): 4× M2 × 4 pan head with pre-applied nylon patch (anti-loosening), 0.15 N·m, as in the Forlinx vibration guide
@@ -248,10 +255,11 @@ M.2 2230 Key E socket (HOAUC HYCW38E-05NGFF-550B, same family as the B and M soc
 | Diodes PI6C557-05BLE | C212303 | Extended, 2 128 in stock |
 | 25 MHz crystal K3A250001210 (12 pF) | C18213377 | Extended |
 | HOAUC HYCW38E-05NGFF-550B (M.2 Key E) | C41430844 | Extended, 344 in stock |
-| SMT nut M2 × 1.5 SMTSO2015CTJ ×4 | C2916320 | Extended |
+| SMT nut M2 × 1.5 SMTSO2015CTJ ×7 (module, modems, SSD) | C2916320 | Extended |
+| SMT nut M2 × 4 SMTSO2040CTJ (Wi-Fi) | C2916349 | Extended, 2 256 in stock (2026-12-20) |
 | AMS1117-3.3, TS-1187A-B-A-B ×2, 33 Ω, 49.9 Ω 1 %, 18 pF | C6186, C318884, C25105, C25120, C1549 | Basic |
 
-Extended part types so far: 12 (power, after the 5 V swap) + 5 (modems) + 13 + 5 (module, Wi-Fi) = 35, about 105 $ of feeder fees per order (paid once per order, not per board).
+Extended part types so far: 12 (power, after the 5 V swap) + 5 (modems) + 13 + 6 (module, Wi-Fi) = 36, about 108 $ of feeder fees per order (paid once per order, not per board).
 
 ## Schematic order
 
@@ -265,8 +273,10 @@ Extended part types so far: 12 (power, after the 5 V swap) + 5 (modems) + 13 + 5
 
 ## PCB
 
-- 6 layers, JLCPCB impedance-controlled stackup (JLC06161H-2116 or current equivalent)
-- Impedances: USB 90 Ω differential, PCIe 85 Ω differential; follow Forlinx's hardware design guide for lengths and via rules
+- 6 layers, JLCPCB impedance-controlled stackup JLC06161H-3313 (1.6 mm): F.Cu signal / In1 GND / In2 signal (stripline) / In3 GND / In4 power + GND (GND under the high-speed paths) / B.Cu signal
+- Impedances: USB 90 Ω, PCIe 85 Ω, clocks 100 Ω differential. Widths/gaps from our 2D field solver (`generator/impedance.py`), mask included on the outer layers: 85 Ω 0.15/0.15 outer, 0.15/0.18 In2; 90 Ω 0.13/0.15 outer, 0.125/0.15 In2; 100 Ω 0.10/0.16 outer, 0.10/0.17 In2. Written as per-layer rules in `carrier-rk3588.kicad_dru`, with the Forlinx intra-pair skew limit (0.076 mm)
+- Layer per bus: SSD RX on In2, SSD TX on B.Cu (the layers let the lane order nest); Wi-Fi RX + clock on In2, TX on B.Cu; camera USB 3 RX on In2, TX on B.Cu; SSD clock in an In2 band between the SSD's RX and TX vias; module PORT0 clock on F.Cu west of the H803 nut; PORT1 clock on In2 around it
+- HCSL clocks: 33 Ω series at the PI6C557 pins, 49.9 Ω shunts right after (source termination). The 0402 resistors sit at 0.8-1.0 mm pitch against the pin row: KiCad reports those courtyard overlaps as warnings, `place.py` checks every overlap against its `CLOSE` list
 - The 4 mating connectors are machine-assembled by JLCPCB (0.4 mm pitch, not hand-solderable)
 
 ## Forlinx files
