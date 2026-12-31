@@ -26,6 +26,17 @@ struct Fed {
     platforms: Option<Platforms>,
 }
 
+/// How one platform is doing.
+#[derive(Debug, Clone)]
+pub struct PlatformStatus<'a> {
+    /// The place in the show of the output it gets.
+    pub output: usize,
+    /// What people call it.
+    pub name: &'a str,
+    /// Where things stand; `None` without a live.
+    pub status: Option<DestinationStatus>,
+}
+
 impl OnAir {
     /// For each output, by its place in the show, its platforms.
     #[must_use]
@@ -41,12 +52,15 @@ impl OnAir {
         }
     }
 
-    /// How each platform is doing, with its name; none without a live.
-    pub fn statuses(&self) -> impl Iterator<Item = (&str, DestinationStatus)> {
+    /// How each platform is doing.
+    pub fn statuses(&self) -> impl Iterator<Item = PlatformStatus<'_>> {
         self.outputs.iter().flat_map(|fed| {
-            let destinations = fed.platforms.iter().flat_map(Platforms::destinations);
-            let names = fed.wanted.iter().map(|platform| platform.name.as_str());
-            names.zip(destinations.map(Destination::status))
+            let mut destinations = fed.platforms.iter().flat_map(Platforms::destinations);
+            fed.wanted.iter().map(move |platform| PlatformStatus {
+                output: fed.output,
+                name: &platform.name,
+                status: destinations.next().map(Destination::status),
+            })
         })
     }
 }

@@ -19,6 +19,8 @@ pub struct Config {
     pub media: PathBuf,
     /// Where the state of the live is kept.
     pub state: PathBuf,
+    /// The socket people and programs hold the studio by; `None` when nobody does.
+    pub control: Option<PathBuf>,
     /// Every way in of the show's cameras.
     pub inputs: Vec<InputConfig>,
     /// The outputs that are made. Those of the show that are not here are not.
@@ -59,6 +61,12 @@ impl Config {
         let show_file = path("show").map_err(wrong)?;
         let media = path("media").map_err(wrong)?;
         let state = path("state").map_err(wrong)?;
+        let control = if fields.is_null("control") {
+            fields.take("control").map_err(wrong)?;
+            None
+        } else {
+            Some(folder.join(fields.text("control").map_err(wrong)?))
+        };
         let show = Show::parse(&read_text(&show_file)?)
             .map_err(|error| ConfigError::new(&show_file, error))?;
         let mut inputs = Vec::new();
@@ -76,6 +84,7 @@ impl Config {
             show,
             media,
             state,
+            control,
             inputs,
             outputs,
         };

@@ -77,7 +77,8 @@ closed to other users.
 
 ## Where it stands
 
-`freewheel-server status`, on the server, reads the database (even with the server stopped):
+`freewheel-server status`, on the server, reads the database (even with the server stopped). A first line about the live comes
+from the studio ([studio-control.md](studio-control.md)), when the server has one:
 
 ```
 Box 3f2a9c01b: last news 4 s ago

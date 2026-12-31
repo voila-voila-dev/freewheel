@@ -18,3 +18,16 @@ export const serverSettings = Config.all({
 	/** Where `freewheel-archiver` reads the recordings' real names, under the same name. */
 	namesDirectory: Config.NonEmptyString("FREEWHEEL_ARCHIVE_NAMES_DIR"),
 });
+
+/** The socket `freewheel-studio` is held by (its `control`). Without it, there is no control room. */
+export const studioSocketSetting = Config.option(
+	Config.NonEmptyString("FREEWHEEL_STUDIO_SOCKET"),
+);
+
+/** What the control room needs. */
+export const controlRoomSettings = Config.all({
+	/** The owner's devices, by their addresses in the tunnel, a comma between two. */
+	owners: Config.Array(PrivateAddress, "FREEWHEEL_OWNER_ADDRESSES"),
+	/** Where `apps/web` is, built. */
+	webDirectory: Config.NonEmptyString("FREEWHEEL_WEB_DIR"),
+});

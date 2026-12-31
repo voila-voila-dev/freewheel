@@ -1,0 +1,19 @@
+{
+	"name": "@freewheel/control-room-lab",
+	"description": "The control room in a real browser, with the real server and the real studio",
+	"private": true,
+	"type": "module",
+	"imports": {
+		"#*": "./src/*"
+	},
+	"scripts": {
+		"start": "bun src/index.ts",
+		"check": "biome check",
+		"check-types": "tsc --noEmit"
+	},
+	"devDependencies": {
+		"@freewheel/typescript-config": "workspace:*",
+		"@types/bun": "catalog:",
+		"typescript": "catalog:"
+	}
+}

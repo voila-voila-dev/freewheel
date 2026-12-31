@@ -17,24 +17,28 @@
 			"id": "time",
 			"name": "Time on the road",
 			"kind": "text",
+			"byHand": false,
 			"start": ""
 		},
 		{
 			"id": "distance",
 			"name": "Distance",
 			"kind": "number",
+			"byHand": false,
 			"start": 0
 		},
 		{
 			"id": "speed",
 			"name": "Speed",
 			"kind": "number",
+			"byHand": false,
 			"start": 0
 		},
 		{
 			"id": "message",
 			"name": "Message on screen",
 			"kind": "text",
+			"byHand": true,
 			"start": ""
 		}
 	],

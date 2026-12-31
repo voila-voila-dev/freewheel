@@ -6,10 +6,11 @@ edition.workspace = true
 license.workspace = true
 rust-version.workspace = true
 
-# Each justified in `docs/technical/decisions.md`, 2026-12-28.
+# Each justified in `docs/technical/decisions.md`, 2026-12-28 and, for `jpeg-encoder`, 2026-12-31.
 [dependencies]
 ab_glyph = { version = "0.2.33", default-features = false, features = ["std"] }
 claxon = "0.4.3"
+jpeg-encoder = "0.7.1"
 png = "0.18.1"
 studio = { path = "../studio" }
 

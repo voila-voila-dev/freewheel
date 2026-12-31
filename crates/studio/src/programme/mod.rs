@@ -9,6 +9,7 @@
 //! happens to one output changes nothing on another.
 
 mod camera_state;
+mod command;
 mod cue_queue;
 mod details;
 mod moment;
@@ -19,6 +20,7 @@ mod settings;
 mod studio;
 mod studio_people;
 
+pub use command::Command;
 pub use cue_queue::MOST_WAITING;
 pub use details::Details;
 pub use moment::{Fade, Moment, OutputMoment, PlayedSound, Shown};

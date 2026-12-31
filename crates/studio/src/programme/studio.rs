@@ -22,7 +22,9 @@ pub enum OnAir {
 impl OnAir {
     pub(super) const ALL: [Self; 3] = [Self::Ready, Self::Live, Self::Stopped];
 
-    pub(super) const fn name(self) -> &'static str {
+    /// Its name, in a file or a message.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
         match self {
             Self::Ready => "ready",
             Self::Live => "live",
@@ -160,6 +162,13 @@ impl Studio {
         } else {
             0
         }
+    }
+
+    /// For each camera of the show, in its order, the way in that gives pictures now, live or not.
+    pub fn cameras_there(&self, now_us: u64) -> impl Iterator<Item = Option<&Id>> {
+        self.cameras
+            .iter()
+            .map(move |camera| camera.flowing(now_us, &self.settings))
     }
 
     /// What the value `id` is in a scene on air, or leaving.

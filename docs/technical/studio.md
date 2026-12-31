@@ -2,7 +2,7 @@
 
 Our own live studio, in Rust: scenes, sound, encoding and sending to the platforms, without a screen and without ffmpeg. It runs on a server or on a computer, and is controlled from anywhere.
 
-Validated by Emilien on 2026-12-28. Version 1 is [M2](plans/m2.md), under way: `crates/studio` decides what each output shows, `crates/studio-composition` makes its picture and its sound, `crates/studio-encoding` encodes them, `crates/studio-platforms` sends them to YouTube and Twitch, `crates/studio-input` receives and decodes the camera and the videos, and `crates/freewheel-studio` is the program that joins them: `freewheel-studio <config.json>` ([an example](../../labs/studio/config.json)). It has no control room yet, and neither a real camera nor a real platform was tried.
+Validated by Emilien on 2026-12-28. Version 1 is [M2](plans/m2.md), under way: `crates/studio` decides what each output shows, `crates/studio-composition` makes its picture and its sound, `crates/studio-encoding` encodes them, `crates/studio-platforms` sends them to YouTube and Twitch, `crates/studio-input` receives and decodes the camera and the videos, and `crates/freewheel-studio` is the program that joins them: `freewheel-studio <config.json>` ([an example](../../labs/studio/config.json)). It is held from a phone, by the page of `apps/web` ([studio-control.md](protocol/studio-control.md)). Neither a real camera nor a real platform was tried yet.
 
 ## The idea
 

@@ -46,7 +46,7 @@ pub fn show(first: &[String], other: &[String], [width, height]: [u32; 2]) -> Sh
     let text = format!(
         r#"{{"version":1,"picturesPerSecond":30,"live":{{"startsWithACamera":true,"endsAfterSecondsWithoutCamera":null}},
         "cameras":[{{"id":"main","name":"","inputs":["main"]}}],
-        "values":[{{"id":"count","name":"","kind":"number","start":0}},{{"id":"photo","name":"","kind":"file","start":null}}],
+        "values":[{{"id":"count","name":"","kind":"number","byHand":false,"start":0}},{{"id":"photo","name":"","kind":"file","byHand":false,"start":null}}],
         "lists":[],"scenes":[{},{},{}],
         "outputs":[{{"id":"out","name":"","width":{width},"height":{height},"volume":1,"scenes":{{"kind":"own","first":"first","waiting":"private","private":"private"}}}}],
         "events":[{{"id":"ding","name":"","details":[]}}],

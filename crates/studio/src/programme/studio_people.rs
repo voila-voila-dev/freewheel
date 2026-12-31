@@ -27,6 +27,12 @@ impl Studio {
         self.output(output).is_some_and(|output| output.locked)
     }
 
+    /// Whether an output is muted.
+    #[must_use]
+    pub fn is_muted(&self, output: &Id) -> bool {
+        self.output(output).is_some_and(|output| output.muted)
+    }
+
     /// What a value holds, whatever a cue says of it for a while.
     #[must_use]
     pub fn value(&self, id: &Id) -> Option<&Value> {

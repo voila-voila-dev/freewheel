@@ -17,6 +17,7 @@
 			"id": "count",
 			"name": "Count",
 			"kind": "number",
+			"byHand": false,
 			"start": 0
 		}
 	],

@@ -1,15 +1,18 @@
 import { Database } from "bun:sqlite";
 import { statfsSync } from "node:fs";
+import type {
+	BoxNews,
+	ServerNews,
+} from "@freewheel/domain/telemetry/value-objects/server-news";
 import { UploadStatus } from "@freewheel/domain/telemetry/value-objects/upload-status";
 import { Schema } from "effect";
-import type { BoxNews, ServerStatus } from "#status/status-sentences.ts";
 
 const decodeUpload = Schema.decodeUnknownSync(
 	Schema.NullOr(Schema.fromJsonString(UploadStatus)),
 );
 
 /** What the server knows now, read from its disk: it answers even when the server is stopped. */
-export const readServerStatus = (databasePath: string): ServerStatus => {
+export const readServerStatus = (databasePath: string): ServerNews => {
 	const database = new Database(databasePath, { readonly: true, strict: true });
 	try {
 		const boxes = database

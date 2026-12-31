@@ -108,6 +108,12 @@ One line per decision, newest last. A third-party dependency needs an entry here
 - 2026-12-31 — The box is known by its address in the tunnel (M2 step 8): WireGuard lets a peer send from its own only, so there is no second secret to install and lose. Agent and server refuse an address that is not private, HTTP being in clear.
 - 2026-12-31 — The box's programs give their points to the agent over its Unix socket, by batches with an id of their own (M2 step 8): `PUT` again without an answer, a batch counts once. The GPS and the sensors come with M5.
 - 2026-12-31 — `@effect/platform-node-shared` held at `effect`'s version (`overrides`, M2 step 8): `@effect/platform-bun` 4.0.3 let 4.1.3 in, which looks for modules `effect` 4.0.3 does not have, and neither program could start. To change with them.
+- 2026-12-31 — The studio is held through a Unix socket of its own (M2 step 9, [studio-control.md](protocol/studio-control.md)): messages with a length, JSON or JPEG. Not HTTP, which would have asked for a server in Rust or a third-party crate; the pages' HTTP stays in `apps/server`.
+- 2026-12-31 — `jpeg-encoder` 0.7.1 ((MIT or Apache-2.0) and IJG, no dependency), in `studio-composition`, for the control room's previews (M2 step 9): a small picture four times a second, only while somebody looks. A second video encoding for the page would have cost most of a CPU.
+- 2026-12-31 — A value of a show says whether people change it (`byHand`, M2 step 9): the page offers the message and the score, not the speed the bike gives. It is required, so that nobody forgets to choose.
+- 2026-12-31 — The control room is for the owner's devices, by their addresses in the tunnel, with `Host` and `Origin` checked (M2 step 9). No password until the moderators' page, over HTTPS (step 10).
+- 2026-12-31 — Sentences said both by the page and by `freewheel-server status` are in `packages/at-a-glance`, in English and French (M2 step 9).
+- 2026-12-31 — Twitch, read on its help pages (M2 step 9): [streaming elsewhere at the same time](https://help.twitch.tv/s/article/simulcasting-guidelines) is allowed, if Twitch's picture is no worse than the others' and nothing on Twitch sends viewers to them. So: one encoding for both, as now, and no link to YouTube in a scene. [It recommends](https://help.twitch.tv/s/article/broadcasting-guidelines) 6 Mbit/s for 1080p60 and 4.5 for 1080p30, a key picture every 2 s, 160 kbit/s of sound at most, 48 h at most; our 6 Mbit/s in 1080p30 is above its advice for that size, and step 12 tries it for real.
 
 ## Open
 

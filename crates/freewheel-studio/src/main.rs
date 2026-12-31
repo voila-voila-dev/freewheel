@@ -8,12 +8,16 @@ use std::process::ExitCode;
 use std::thread;
 use std::time::{Duration, Instant};
 
-use freewheel_studio::config::{Config, InputConfig};
+use freewheel_studio::config::{Config, InputConfig, OutputConfig, PlatformConfig};
+use freewheel_studio::control::{
+    Control, InputRates, Previews, StateMessage, StateReport, Watched,
+};
 use freewheel_studio::engine::{Earlier, Engine, Prepared, WayIn};
 use freewheel_studio::on_air::OnAir;
 use freewheel_studio::report::{Report, say};
 use freewheel_studio::state_file::StateFile;
 use studio::programme::{OnAir as LiveState, Settings};
+use studio::show::Show;
 use studio_composition::{Media, MediaError};
 use studio_input::camera::CameraInput;
 use studio_input::srt::Secret;
@@ -46,14 +50,12 @@ fn run(config: &Path) -> Result<core::convert::Infallible, Box<dyn Error>> {
     let state_file = StateFile::start(config.state, |error| {
         say(&format!("state not kept: {error}"));
     })?;
-    let mut on_air = OnAir::new(
-        Trust::public()?,
-        config
-            .outputs
-            .iter()
-            .map(|output| (output.index, output.platforms.clone()))
-            .collect(),
-    );
+    let control = config
+        .control
+        .as_deref()
+        .map(|path| listen_to_people(path, &config.show))
+        .transpose()?;
+    let mut on_air = OnAir::new(Trust::public()?, platforms(&config.outputs));
 
     let began = Instant::now();
     // They listen until they are dropped.
@@ -62,6 +64,7 @@ fn run(config: &Path) -> Result<core::convert::Infallible, Box<dyn Error>> {
         .iter()
         .map(|input| listen(input, began))
         .collect::<Result<Vec<_>, _>>()?;
+    let mut rates = InputRates::new(config.inputs.iter().map(|input| input.id.clone()));
     let ways_in = config.inputs.into_iter().zip(&cameras);
     let mut engine = Engine::new(
         Prepared {
@@ -85,18 +88,56 @@ fn run(config: &Path) -> Result<core::convert::Infallible, Box<dyn Error>> {
     )?;
 
     let mut report = Report::default();
+    let mut message = StateMessage::default();
     let mut kept: Option<(LiveState, Instant)> = None;
     let mut due = Duration::ZERO;
+    let (control, mut previews) = control.unzip();
     loop {
         thread::sleep(due.saturating_sub(began.elapsed()));
         let now = began.elapsed();
-        if engine.studio().on_air() == LiveState::Live {
-            report.late(now.saturating_sub(due));
-        }
         let now_us = u64::try_from(now.as_micros())?;
-        due = Duration::from_micros(engine.advance(now_us, &mut on_air)?);
+        let late = if engine.studio().on_air() == LiveState::Live {
+            now.saturating_sub(due)
+        } else {
+            Duration::ZERO
+        };
+        report.late(late);
+        // The time the next picture is for: late, it is not now.
+        let moment_us = now_us - u64::try_from(late.as_micros())?;
+
+        for asked in control.iter().flat_map(Control::asked) {
+            let done = engine.obey(asked.command.clone(), moment_us, &mut on_air);
+            asked.answer(&done);
+            // A crash must not take back what a person asked, *Private* least of all.
+            kept = None;
+        }
+        let is_watched = previews
+            .as_mut()
+            .is_some_and(|previews| previews.prepare(now_us));
+        let mut watched = Watched {
+            output: &mut on_air,
+            previews: previews.as_ref(),
+        };
+        due = Duration::from_micros(engine.step(now_us, &mut watched)?);
+        if let (true, Some(previews)) = (is_watched, &previews) {
+            engine.look_at_cameras(now_us, |camera, picture| previews.camera(camera, picture));
+        }
+
         let studio = engine.studio();
         report.follow(studio, on_air.statuses());
+        if let Some(control) = &control {
+            rates.follow(now_us, cameras.iter().map(CameraInput::received_bytes));
+            message.follow(
+                control,
+                &StateReport {
+                    studio,
+                    now_us,
+                    inputs: rates.rates(),
+                    platforms: on_air.statuses().collect(),
+                    late_us: u64::try_from(late.as_micros())?,
+                },
+            );
+        }
         let state = studio.on_air();
         if kept.is_none_or(|(known, at)| known != state || at.elapsed() >= KEEP_EVERY)
             && state_file.keep(studio.saved_state(now_us))
@@ -104,6 +145,21 @@ fn run(config: &Path) -> Result<core::convert::Infallible, Box<dyn Error>> {
             kept = Some((state, Instant::now()));
         }
     }
+}
+
+fn platforms(outputs: &[OutputConfig]) -> Vec<(usize, Vec<PlatformConfig>)> {
+    let outputs = outputs.iter();
+    outputs
+        .map(|output| (output.index, output.platforms.clone()))
+        .collect()
+}
+
+fn listen_to_people(path: &Path, show: &Show) -> Result<(Control, Previews), Box<dyn Error>> {
+    let wrong = |error| format!("{} cannot be listened to: {error}", path.display());
+    let control = Control::listen(path, show).map_err(wrong)?;
+    let previews = Previews::start(&control, show)?;
+    say(&format!("control listens on {}", path.display()));
+    Ok((control, previews))
 }
 
 fn listen(input: &InputConfig, began: Instant) -> Result<CameraInput, Box<dyn Error>> {

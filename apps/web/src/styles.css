@@ -1,0 +1,414 @@
+/* Held in one hand, in full sun or at night: large targets, strong contrast, a word with every colour. */
+:root {
+	color-scheme: dark;
+	--back: #0b0d10;
+	--card: #171b21;
+	--key: #262c35;
+	--line: #3a424e;
+	--text: #f5f7fa;
+	--quiet: #a9b4c2;
+	--live: #ff4438;
+	--good: #4ade80;
+	--warning: #ffc53d;
+	--private: #8b7bff;
+	--round: 14px;
+	--target: 56px;
+	font:
+		17px / 1.35 system-ui,
+		sans-serif;
+	-webkit-text-size-adjust: 100%;
+}
+
+* {
+	box-sizing: border-box;
+	margin: 0;
+}
+
+body {
+	background: var(--back);
+	color: var(--text);
+}
+
+.room {
+	max-width: 560px;
+	margin: 0 auto;
+	padding-bottom: calc(104px + env(safe-area-inset-bottom));
+}
+
+main {
+	display: grid;
+	gap: 14px;
+	padding: 12px;
+}
+
+section {
+	display: grid;
+	gap: 10px;
+	padding: 14px;
+	border-radius: var(--round);
+	background: var(--card);
+}
+
+h2 {
+	font-size: 15px;
+	color: var(--quiet);
+}
+
+h3 {
+	font-size: 17px;
+}
+
+ul {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px 14px;
+	padding: 0;
+	list-style: none;
+}
+
+dl {
+	display: grid;
+	grid-template-columns: 1fr auto;
+	gap: 4px 12px;
+	font-size: 15px;
+}
+
+dt,
+.quiet {
+	color: var(--quiet);
+}
+
+h3 small {
+	color: var(--quiet);
+}
+
+small {
+	display: block;
+	font-size: 13px;
+	font-weight: 500;
+}
+
+/* At the top */
+
+.glance {
+	position: sticky;
+	top: 0;
+	z-index: 2;
+	display: grid;
+	gap: 2px;
+	padding: calc(10px + env(safe-area-inset-top)) 16px 10px;
+	border-bottom: 1px solid var(--line);
+	background: var(--back);
+	font-size: 15px;
+	font-variant-numeric: tabular-nums;
+}
+
+.glance strong {
+	font-size: 19px;
+}
+
+.glance .live::before {
+	content: "";
+	display: inline-block;
+	width: 12px;
+	height: 12px;
+	margin-right: 8px;
+	border-radius: 50%;
+	background: var(--live);
+}
+
+.glance .good {
+	color: var(--good);
+}
+
+.glance .bad {
+	color: var(--warning);
+}
+
+.is-old > :not(.notices) {
+	opacity: 0.45;
+}
+
+/* What is wrong */
+
+.notices {
+	display: grid;
+	gap: 8px;
+}
+
+.notices:empty {
+	display: none;
+}
+
+.notice {
+	padding: 10px 14px;
+	border-left: 6px solid var(--warning);
+	border-radius: 8px;
+	background: var(--card);
+	font-weight: 600;
+}
+
+.notice.bad {
+	border-color: var(--live);
+	background: #3a1512;
+}
+
+.notice.private {
+	border-color: var(--private);
+	background: #241f4d;
+}
+
+/* Pictures */
+
+.previews {
+	padding: 0;
+	background: none;
+}
+
+.preview {
+	position: relative;
+	display: grid;
+	place-items: center;
+	overflow: hidden;
+	border: 2px solid var(--line);
+	border-radius: var(--round);
+	background: #000;
+	color: var(--quiet);
+}
+
+.preview.on-air {
+	border-color: var(--live);
+}
+
+.preview img {
+	display: block;
+	width: 100%;
+	height: 100%;
+	object-fit: contain;
+}
+
+.preview figcaption {
+	position: absolute;
+	/* What shows put on screen is at the bottom more often than at the top. */
+	top: 6px;
+	left: 6px;
+	padding: 2px 8px;
+	border-radius: 6px;
+	background: rgb(0 0 0 / 75%);
+	color: var(--text);
+	font-size: 14px;
+	font-weight: 600;
+}
+
+.cameras {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+	gap: 10px;
+}
+
+.cameras.alone {
+	grid-template-columns: 1fr;
+}
+
+/* What is touched */
+
+button,
+input {
+	min-height: var(--target);
+	border: 2px solid transparent;
+	border-radius: var(--round);
+	font: inherit;
+	color: var(--text);
+}
+
+button {
+	padding: 8px 14px;
+	background: var(--key);
+	font-weight: 650;
+	touch-action: manipulation;
+	user-select: none;
+	-webkit-tap-highlight-color: transparent;
+}
+
+button:active {
+	transform: scale(0.98);
+}
+
+button:disabled {
+	opacity: 0.4;
+}
+
+button:focus-visible,
+input:focus-visible {
+	outline: 3px solid var(--text);
+	outline-offset: 2px;
+}
+
+button[aria-busy="true"] {
+	border-style: dashed;
+	border-color: var(--text);
+}
+
+button[aria-pressed="true"] {
+	border-color: var(--text);
+}
+
+button.strong {
+	background: var(--text);
+	color: var(--back);
+}
+
+button.danger {
+	border-color: var(--live);
+}
+
+button.is-asking {
+	background: var(--warning);
+	color: #000;
+}
+
+.wide {
+	width: 100%;
+}
+
+input {
+	width: 100%;
+	padding: 8px 14px;
+	border-color: var(--line);
+	background: var(--back);
+}
+
+.row,
+.entries,
+.scenes {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 10px;
+}
+
+.scene {
+	min-height: 72px;
+}
+
+.scene.shown {
+	border-color: var(--live);
+	background: var(--live);
+	color: #000;
+}
+
+.scene.next {
+	border-color: var(--live);
+}
+
+.toggle {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	text-align: left;
+}
+
+.toggle::after {
+	content: "";
+	flex: none;
+	width: 52px;
+	height: 30px;
+	border-radius: 15px;
+	background: radial-gradient(
+		circle at 15px,
+		var(--quiet) 11px,
+		var(--back) 12px
+	);
+}
+
+.toggle[aria-checked="true"]::after {
+	background: radial-gradient(circle at 37px, #000 11px, var(--good) 12px);
+}
+
+.tabs {
+	display: flex;
+	gap: 8px;
+	overflow-x: auto;
+	padding: 0;
+	border: 0;
+}
+
+.tabs button {
+	flex: none;
+}
+
+.event,
+.value {
+	display: grid;
+	gap: 10px;
+}
+
+.held {
+	font-size: 19px;
+	font-weight: 650;
+	overflow-wrap: anywhere;
+}
+
+.value.number {
+	grid-template-columns: 1fr var(--target) 64px var(--target);
+	align-items: center;
+	text-align: center;
+}
+
+.value.number h3 {
+	text-align: left;
+}
+
+.value.number output {
+	font-size: 26px;
+	font-weight: 700;
+	font-variant-numeric: tabular-nums;
+}
+
+progress {
+	width: 100%;
+	height: 10px;
+	accent-color: var(--good);
+}
+
+/* Under the thumb */
+
+.safety {
+	position: fixed;
+	right: 0;
+	bottom: 0;
+	left: 0;
+	z-index: 2;
+	display: grid;
+	grid-template-columns: 1fr 1.6fr;
+	gap: 10px;
+	max-width: 560px;
+	margin: 0 auto;
+	padding: 12px 12px calc(12px + env(safe-area-inset-bottom));
+	border-top: 1px solid var(--line);
+	background: var(--back);
+}
+
+.safety button {
+	min-height: 72px;
+}
+
+.safety .is-muted {
+	background: var(--warning);
+	color: #000;
+}
+
+.safety .private {
+	background: var(--private);
+	color: #000;
+	font-size: 20px;
+}
+
+.safety .is-private:not(.is-asking) {
+	border-color: var(--private);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	button {
+		transition: transform 80ms;
+	}
+}

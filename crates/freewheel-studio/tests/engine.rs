@@ -9,7 +9,7 @@ use std::sync::{Arc, Mutex};
 
 use freewheel_studio::engine::{Earlier, Engine, EngineOutput, Prepared, WayIn};
 use studio::Id;
-use studio::programme::{OnAir, Settings};
+use studio::programme::{Command, OnAir, Settings};
 use studio_composition::{Media, Picture};
 use studio_encoding::{Encoded, EncodedKind, EncodingSettings};
 use studio_input::decoding::{H264Decoder, PictureDecoder};
@@ -29,6 +29,8 @@ const IN_THE_ENCODER: usize = 60;
 struct Viewer {
     began: u32,
     ended: u32,
+    /// Pictures seen before their encoding.
+    made: usize,
     pictures: usize,
     sounds: usize,
     last_us: u64,
@@ -43,6 +45,11 @@ impl EngineOutput for Viewer {
         self.last_us = 0;
         self.decoder = Some(H264Decoder::new());
         Ok(())
+    }
+
+    fn made(&mut self, _: usize, picture: &Picture) {
+        assert_eq!((picture.width(), picture.height()), (160, 90));
+        self.made += 1;
     }
 
     fn encoded(&mut self, _: usize, encoded: &Encoded<'_>) {
@@ -107,6 +114,11 @@ impl Run {
             now: 0,
             scenes: Vec::new(),
         }
+    }
+
+    fn ask(&mut self, command: Command) {
+        let now_us = self.now * 1_000_000 / RATE;
+        self.engine.obey(command, now_us, &mut self.viewer).unwrap();
     }
 
     /// `seconds` go by, with a white picture 30 times a second through each of these ways in.
@@ -220,4 +232,56 @@ fn an_engine_held_up_makes_what_it_missed() {
     run.now += 3 * RATE;
     run.go_on(1, &[0]);
     assert_eq!(run.engine.studio().moment().number, before + 4 * RATE);
+}
+
+#[test]
+fn what_is_asked_is_on_air_at_the_next_picture() {
+    let mut run = Run::new("asked", None);
+    run.go_on(3, &[0]);
+    let made = run.viewer.made;
+    run.ask(Command::Hide {
+        output: None,
+        private: true,
+    });
+    let now_us = run.now * 1_000_000 / RATE;
+    run.engine.advance(now_us, &mut run.viewer).unwrap();
+    assert_eq!(run.viewer.made, made + 1);
+    let shown = &run.engine.studio().moment().outputs[0].shown;
+    assert_eq!(shown.scene.as_str(), "private");
+}
+
+/// Late, it still has old pictures to make: none of them may show what somebody just hid.
+#[test]
+fn private_does_not_wait_until_an_engine_held_up_has_caught_up() {
+    let mut run = Run::new("held-up-private", None);
+    run.go_on(3, &[0]);
+    let due_us = run.engine.studio().next_due_us().unwrap();
+    let now_us = due_us + 3_000_000;
+    run.engine.step(now_us, &mut run.viewer).unwrap();
+    let hide = Command::Hide {
+        output: None,
+        private: true,
+    };
+    run.engine.obey(hide, due_us, &mut run.viewer).unwrap();
+    let mut made = 0;
+    while run.engine.step(now_us, &mut run.viewer).unwrap() <= now_us {
+        let shown = &run.engine.studio().moment().outputs[0].shown;
+        assert_eq!(shown.scene.as_str(), "private");
+        made += 1;
+    }
+    assert!(made > 2 * RATE, "{made} pictures were missed");
+}
+
+#[test]
+fn a_live_stopped_then_started_at_once_is_another_one() {
+    let mut run = Run::new("again", None);
+    run.go_on(3, &[0]);
+    run.ask(Command::Stop);
+    assert_eq!((run.viewer.began, run.viewer.ended), (1, 1));
+    run.ask(Command::Start);
+    run.go_on(3, &[0]);
+    assert_eq!((run.viewer.began, run.viewer.ended), (2, 1));
+    run.ask(Command::Stop);
+    run.go_on(1, &[0]);
+    assert_eq!((run.viewer.began, run.viewer.ended), (2, 2));
 }

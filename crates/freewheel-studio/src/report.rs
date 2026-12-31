@@ -4,7 +4,9 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use studio::Id;
 use studio::programme::{OnAir, Studio};
-use studio_platforms::{DestinationStatus, SendingState};
+use studio_platforms::SendingState;
+
+use crate::on_air::PlatformStatus;
 
 /// Later than this, a picture is told late.
 const LATE: Duration = Duration::from_millis(500);
@@ -27,7 +29,7 @@ impl Report {
     pub fn follow<'a>(
         &mut self,
         studio: &Studio,
-        platforms: impl Iterator<Item = (&'a str, DestinationStatus)>,
+        platforms: impl Iterator<Item = PlatformStatus<'a>>,
     ) {
         if self.on_air != Some(studio.on_air()) {
             self.on_air = Some(studio.on_air());
@@ -55,6 +57,7 @@ impl Report {
             }
             self.scenes = scenes.cloned().collect();
         }
+        let platforms = platforms.filter_map(|platform| Some((platform.name, platform.status?)));
         for (index, (name, status)) in platforms.enumerate() {
             if self.platforms.get(index) == Some(&status.state) {
                 continue;

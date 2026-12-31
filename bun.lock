@@ -26,6 +26,7 @@
       "name": "@freewheel/server",
       "dependencies": {
         "@effect/platform-bun": "catalog:effect",
+        "@freewheel/at-a-glance": "workspace:*",
         "@freewheel/domain": "workspace:*",
         "@freewheel/sqlite": "workspace:*",
         "effect": "catalog:effect",
@@ -39,6 +40,7 @@
     "apps/web": {
       "name": "@freewheel/web",
       "dependencies": {
+        "@freewheel/at-a-glance": "workspace:*",
         "@freewheel/domain": "workspace:*",
         "@tanstack/react-router": "catalog:",
         "effect": "catalog:effect",
@@ -53,6 +55,25 @@
         "@vitejs/plugin-react": "catalog:",
         "typescript": "catalog:",
         "vite": "catalog:",
+      },
+    },
+    "labs/control-room": {
+      "name": "@freewheel/control-room-lab",
+      "devDependencies": {
+        "@freewheel/typescript-config": "workspace:*",
+        "@types/bun": "catalog:",
+        "typescript": "catalog:",
+      },
+    },
+    "packages/at-a-glance": {
+      "name": "@freewheel/at-a-glance",
+      "dependencies": {
+        "@freewheel/domain": "workspace:*",
+      },
+      "devDependencies": {
+        "@freewheel/typescript-config": "workspace:*",
+        "@types/bun": "catalog:",
+        "typescript": "catalog:",
       },
     },
     "packages/domain": {
@@ -146,7 +167,11 @@
 
     "@freewheel/agent": ["@freewheel/agent@workspace:apps/agent"],
 
+    "@freewheel/at-a-glance": ["@freewheel/at-a-glance@workspace:packages/at-a-glance"],
+
     "@freewheel/bench": ["@freewheel/bench@workspace:scripts/bench"],
+
+    "@freewheel/control-room-lab": ["@freewheel/control-room-lab@workspace:labs/control-room"],
 
     "@freewheel/domain": ["@freewheel/domain@workspace:packages/domain"],
 

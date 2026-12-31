@@ -15,6 +15,7 @@
 	},
 	"dependencies": {
 		"@effect/platform-bun": "catalog:effect",
+		"@freewheel/at-a-glance": "workspace:*",
 		"@freewheel/domain": "workspace:*",
 		"@freewheel/sqlite": "workspace:*",
 		"effect": "catalog:effect"

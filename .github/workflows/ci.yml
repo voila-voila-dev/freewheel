@@ -379,6 +379,27 @@ jobs:
           name: telemetry
           path: .cache/telemetry/
 
+  control-room:
+    # The control room (M2 step 9): the real page in Chrome, at a phone's size, with the real server and studio. From
+    # the touch to the change on air under 500 ms; the studio, then the server, killed during a live.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.5.0
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg libx264-dev
+      - run: bun install --frozen-lockfile
+      - run: bun run --filter @freewheel/control-room-lab start
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: control-room
+          path: |
+            .cache/control-room/*.log
+            .cache/control-room/report.txt
+            .cache/control-room/pictures/
+
   codec-bench:
     # What the studio's video would cost (M2 step 1): its decoders, libx264's presets,
     # a scene of four layers. On x64, like the server, and on ARM64. A measure, but for the last

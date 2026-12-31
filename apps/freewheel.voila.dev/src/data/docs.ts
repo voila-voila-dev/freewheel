@@ -43,6 +43,10 @@ export const docsNav: NavGroup[] = [
 				label: "freewheel transport",
 			},
 			{ href: "/docs/technical/protocol/telemetry", label: "Telemetry" },
+			{
+				href: "/docs/technical/protocol/studio-control",
+				label: "Holding the studio",
+			},
 		],
 	},
 	{
