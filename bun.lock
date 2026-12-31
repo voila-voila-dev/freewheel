@@ -40,6 +40,7 @@
     "apps/web": {
       "name": "@freewheel/web",
       "dependencies": {
+        "@freewheel/at-a-glance": "workspace:*",
         "@freewheel/domain": "workspace:*",
         "@tanstack/react-router": "catalog:",
         "effect": "catalog:effect",

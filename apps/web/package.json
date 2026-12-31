@@ -4,15 +4,18 @@
 	"private": true,
 	"type": "module",
 	"imports": {
-		"#/*": "./src/*"
+		"#/*": "./src/*",
+		"#messages/*": "./messages/*"
 	},
 	"scripts": {
 		"build": "vite build",
 		"check": "biome check",
 		"check-types": "tsc --noEmit",
-		"dev": "vite dev --clearScreen false"
+		"dev": "vite dev --clearScreen false",
+		"test": "bun test"
 	},
 	"dependencies": {
+		"@freewheel/at-a-glance": "workspace:*",
 		"@freewheel/domain": "workspace:*",
 		"@tanstack/react-router": "catalog:",
 		"effect": "catalog:effect",
