@@ -23,6 +23,7 @@ live studio. Written from scratch, wire-compatible with [BELABOX](https://github
 | `crates/bonding-receiver` | Bonding receiver for our server: our transport (`freewheel-receiver`) and SRTLA compatibility mode (pure state machine + one-thread UDP server) | `srtla_rec` |
 | `crates/bonding-sender` | Bonding sender for the box: our transport (`freewheel-sender`) and SRTLA compatibility mode (pure state machine + one-thread UDP server) | `srtla_send` |
 | `crates/freewheel-noise` | Our transport's cryptography, from audited crates: Noise handshake, sealed packets, replay window, keys | — |
+| `crates/recording-archive` | The recordings' second copy (`freewheel-archiver`): copies what the server has whole to a separate storage over SSH, checks it there, then lets the server's copy go (M2 step 7) | — |
 | `crates/h264-encoder` | H.264 encoding with libx264: for the lab, with a bitrate that changes while it runs, and for the studio | — |
 | `crates/studio` | freewheel studio, pure so far: the show file (scenes, values, outputs, events, cues) and what each output gets at each picture (M2 steps 2 and 2b) | OBS Studio |
 | `crates/studio-composition` | Makes the picture and the sound of each output: layers, text, fades, mixing (M2 step 3) | OBS Studio |

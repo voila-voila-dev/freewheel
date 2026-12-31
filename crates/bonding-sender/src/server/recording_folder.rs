@@ -202,6 +202,12 @@ impl Follower {
                         .keep_only(recordings.iter().map(|recording| recording.mark));
                 }
                 self.queue.update(recordings);
+                // Each one gets its id now, not when its turn comes: the status names them all.
+                for mark in self.queue.without_id() {
+                    if let Ok(id) = self.identities.get(mark) {
+                        self.queue.on_id(mark, id);
+                    }
+                }
             }
             // What is known stays: a disk that comes back is read again.
             Err(error) => {
@@ -224,7 +230,7 @@ impl Follower {
             match self.opened_as(recording, finished) {
                 Ok(None) => return false,
                 Ok(Some(opened)) => {
-                    self.queue.on_opened(mark);
+                    self.queue.on_opened(mark, opened.safe.id);
                     self.opened = Some(opened);
                     return true;
                 }

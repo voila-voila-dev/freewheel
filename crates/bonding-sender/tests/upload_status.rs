@@ -2,12 +2,14 @@
 
 use std::time::Duration;
 
+use bonding_protocol::freewheel::RecordingId;
 use bonding_sender::server::{
     Connection, RATE_WINDOW, RecordingProgress, UploadRate, UploadStage, UploadStatus,
 };
 
 fn recording(name: &str, bytes: u64, safe_bytes: u64) -> RecordingProgress {
     RecordingProgress {
+        id: Some(RecordingId::from_bytes([0xA5; RecordingId::LEN])),
         name: name.to_owned(),
         bytes,
         safe_bytes,
@@ -70,6 +72,7 @@ fn one_plain_sentence_then_a_line_per_recording() {
 fn what_is_written_is_what_is_read() {
     let mut status = evening();
     status.recordings.push(RecordingProgress {
+        id: None,
         unreadable: true,
         ..recording("odd \"name\"\\\n\u{1}é.ts", 0, 0)
     });
@@ -94,7 +97,8 @@ fn what_is_written_is_what_is_read() {
     assert!(evening().encode().starts_with(
         "{\"connection\":\"connected\",\"upload\":\"uploading\",\"safe_recordings\":1,\
          \"total_recordings\":3,\"safe_bytes\":6000000000,\"total_bytes\":18000000000,\
-         \"rate_bps\":13000000,\"remaining_s\":7384,\"recordings\":[{\"name\":\"morning.ts\","
+         \"rate_bps\":13000000,\"remaining_s\":7384,\"recordings\":[{\
+         \"id\":\"a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5\",\"name\":\"morning.ts\","
     ));
 }
 

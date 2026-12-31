@@ -14,12 +14,19 @@ use super::setting_error::SettingError;
 pub const DIRECTORY_VARIABLE: &str = "FREEWHEEL_RECORDING_DIR";
 /// [`RecordingSettings::writer_queue_chunks`].
 pub const WRITER_QUEUE_CHUNKS_VARIABLE: &str = "FREEWHEEL_RECORDING_QUEUE_CHUNKS";
+/// [`RecordingSettings::reserve_bytes`], in millions of bytes.
+pub const RESERVE_VARIABLE: &str = "FREEWHEEL_RECORDING_RESERVE_MB";
 /// [`RecordingSettings::acknowledged_ranges`].
 pub const ACKNOWLEDGED_RANGES_VARIABLE: &str = "FREEWHEEL_RECORDING_ACK_RANGES";
 
 /// Default [`RecordingSettings::writer_queue_chunks`]: 6 MB of full chunks, seconds of a disk
 /// slower than the links.
 pub const DEFAULT_WRITER_QUEUE_CHUNKS: usize = 4_096;
+/// Default [`RecordingSettings::reserve_bytes`]: a tenth of the server's disk (`docs/technical/plans/m2.md`), for the
+/// system, its updates, the logs, the telemetry and the studio's media.
+pub const DEFAULT_RESERVE_BYTES: u64 = 10_000 * BYTES_PER_MB;
+/// Bytes in the unit of [`RESERVE_VARIABLE`].
+const BYTES_PER_MB: u64 = 1_000_000;
 /// Default [`RecordingSettings::acknowledged_ranges`]: 136 bytes of ranges per ACK; with an ACK
 /// every 4 data packets per link, each chunk is acknowledged several times, so a lost ACK
 /// costs no resend.
@@ -44,6 +51,9 @@ pub struct RecordingSettings {
     /// from 1 to [`MAX_ACKNOWLEDGED_RANGES`] ([`ACKNOWLEDGED_RANGES_VARIABLE`], default
     /// [`DEFAULT_ACKNOWLEDGED_RANGES`]).
     pub acknowledged_ranges: usize,
+    /// Room always left on the disk for the rest of the server: under it the boxes are told the disk is full, wait
+    /// and ask again ([`RESERVE_VARIABLE`], default [`DEFAULT_RESERVE_BYTES`]).
+    pub reserve_bytes: u64,
 }
 
 impl RecordingSettings {
@@ -54,6 +64,7 @@ impl RecordingSettings {
             directory,
             writer_queue_chunks: DEFAULT_WRITER_QUEUE_CHUNKS,
             acknowledged_ranges: DEFAULT_ACKNOWLEDGED_RANGES,
+            reserve_bytes: DEFAULT_RESERVE_BYTES,
         }
     }
 
@@ -102,6 +113,15 @@ impl RecordingSettings {
                 "a number of ranges",
             )?
             .unwrap_or(defaults.acknowledged_ranges),
+            reserve_bytes: number(
+                RESERVE_VARIABLE,
+                0,
+                usize::try_from(u32::MAX).unwrap_or(usize::MAX),
+                "a number of megabytes",
+            )?
+            .map_or(defaults.reserve_bytes, |megabytes| {
+                megabytes as u64 * BYTES_PER_MB
+            }),
             ..defaults
         }))
     }

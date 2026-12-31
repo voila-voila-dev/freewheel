@@ -49,6 +49,38 @@ pub trait RecordingDisk {
     /// There is room again, asked after a write found the disk full.
     fn has_room(&mut self) -> bool;
 
+    /// `key`'s length, if its copy moved to the archive: its marker is there, readable.
+    fn moved_bytes(&mut self, key: &RecordingKey) -> Option<u64>;
+
+    /// Leaves the marker that says `key`, of `bytes`, moved to the archive, and returns once it would survive a
+    /// power cut.
+    ///
+    /// # Errors
+    /// The marker may not be there.
+    fn mark_moved(&mut self, key: &RecordingKey, bytes: u64) -> io::Result<()>;
+
+    /// Takes the marker off, if there is one: `key` is received again. It would not come back after a power cut.
+    ///
+    /// # Errors
+    /// The marker may still be there.
+    fn unmark_moved(&mut self, key: &RecordingKey) -> io::Result<()>;
+
+    /// Deletes `key`'s map, **then** its copy, if they are there: a crash in between leaves a copy nothing says is
+    /// safe, never a map that speaks of another copy.
+    ///
+    /// # Errors
+    /// Something may be left.
+    fn remove_copy(&mut self, key: &RecordingKey) -> io::Result<()>;
+
+    /// The recordings whose copy the archive asked to leave, with the length it has of each.
+    fn leaving(&mut self) -> Vec<(RecordingKey, u64)>;
+
+    /// Forgets that the archive asked `key`'s copy to leave.
+    ///
+    /// # Errors
+    /// The request may still be there.
+    fn forget_leaving(&mut self, key: &RecordingKey) -> io::Result<()>;
+
     /// Nothing is expected for `key` for now: what is open for it may be closed.
     fn release(&mut self, key: &RecordingKey) {
         let _ = key;

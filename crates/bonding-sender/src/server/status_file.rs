@@ -57,6 +57,7 @@ impl StatusFile {
                 .recordings()
                 .iter()
                 .map(|recording| RecordingProgress {
+                    id: recording.id,
                     name: recording.listed.name.to_string_lossy().into_owned(),
                     bytes: recording.listed.bytes,
                     safe_bytes: recording.safe_bytes,

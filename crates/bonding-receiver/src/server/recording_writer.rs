@@ -16,6 +16,8 @@ use super::file_disk::FileDisk;
 
 /// How often what was written is made safe: what a power cut can cost, sent again.
 pub const SYNC_PERIOD: Duration = Duration::from_secs(1);
+/// How often the copies the archive asked to leave are let go.
+pub const LEAVING_PERIOD: Duration = Duration::from_secs(10);
 /// Answers waiting for the receiver's thread at most: a box asks for one recording at a time.
 const ANSWERS_WAITING: usize = 4 * MAX_SESSIONS;
 
@@ -51,7 +53,10 @@ impl RecordingWriter {
     /// # Errors
     /// The directory cannot be created, or the thread cannot start.
     pub fn start(settings: &RecordingSettings) -> io::Result<Self> {
-        let store = RecordingStore::new(FileDisk::new(settings.directory.clone())?);
+        let store = RecordingStore::new(FileDisk::new(
+            settings.directory.clone(),
+            settings.reserve_bytes,
+        )?);
         let (requests, received) = sync_channel(settings.writer_queue_chunks);
         let (answer, answers) = sync_channel(ANSWERS_WAITING);
         let thread = thread::Builder::new()
@@ -123,6 +128,7 @@ fn keep_until_closed(
     let started = Instant::now();
     let now_us = || u64::try_from(started.elapsed().as_micros()).unwrap_or(u64::MAX);
     let mut next_sync = Instant::now() + SYNC_PERIOD;
+    let mut next_leaving = Instant::now();
     // A disk that fails fails for every chunk: one line per sync period says it.
     let mut write_error_reported = false;
     loop {
@@ -156,6 +162,14 @@ fn keep_until_closed(
             });
             write_error_reported = false;
             next_sync = Instant::now() + SYNC_PERIOD;
+        }
+        if Instant::now() >= next_leaving {
+            store.remove_leaving(now_us(), |key, result| match result {
+                Ok(true) => eprintln!("recording: {} moved to the archive", key.id),
+                Ok(false) => eprintln!("recording: {} changed since it was archived", key.id),
+                Err(error) => eprintln!("recording: cannot let {} go: {error}", key.id),
+            });
+            next_leaving = Instant::now() + LEAVING_PERIOD;
         }
         if closed {
             return;

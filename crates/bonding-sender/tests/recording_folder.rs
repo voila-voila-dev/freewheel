@@ -165,7 +165,9 @@ fn start_server(
     srt: SocketAddrV4,
     copies: &Path,
 ) -> Result<Running, Box<dyn Error>> {
-    let settings = ReceiverRecordingSettings::new(copies.to_path_buf());
+    let mut settings = ReceiverRecordingSettings::new(copies.to_path_buf());
+    // Whatever room this machine has left.
+    settings.reserve_bytes = 0;
     let writer = bonding_receiver::server::RecordingWriter::start(&settings)?;
     let mut io =
         bonding_receiver::server::UdpIo::new(UdpSocket::bind(address)?, srt).with_recording(writer);
@@ -282,6 +284,16 @@ fn every_recording_goes_up_whatever_restarts_and_new_ones_are_found() -> TestRes
     };
     assert_eq!(all_safe.connection, Connection::Connected);
     assert_eq!(all_safe.safe_recordings(), 5, "{all_safe}");
+    // The status names each copy the server has.
+    for recording in &all_safe.recordings {
+        let id = recording.id.ok_or("no id")?;
+        let copy = copies.join("plaintext").join(format!("{id}.recording"));
+        assert!(
+            fs::read(copy)? == fs::read(recordings.join(&recording.name))?,
+            "{} is not {id}",
+            recording.name
+        );
+    }
     sending.stop();
     server.stop();
     assert!(

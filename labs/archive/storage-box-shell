@@ -1,0 +1,10 @@
+#!/bin/bash
+# The login shell of the lab's storage box: one command of Hetzner's list with its arguments, no pipe, no redirection,
+# no variable, nothing interpreted.
+set -euf
+[ "${1:-}" = -c ] || { echo "no interactive access" >&2; exit 1; }
+read -r -a words <<< "$2"
+case "${words[0]}" in
+	ls | stat | mkdir | mv | cat | cp | dd | df | du | touch | sha256sum) exec "${words[@]}" ;;
+	*) echo "Command not found: ${words[0]}" >&2 && exit 127 ;;
+esac

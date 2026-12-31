@@ -1,0 +1,20 @@
+[package]
+name = "recording-archive"
+description = "Copies the recordings the server has whole to a separate storage, checks them there, then lets the server's copies go"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[[bin]]
+name = "freewheel-archiver"
+path = "src/bin/freewheel_archiver.rs"
+
+[dependencies]
+bonding-protocol = { path = "../bonding-protocol" }
+bonding-receiver = { path = "../bonding-receiver" }
+bonding-sender = { path = "../bonding-sender" }
+sha2 = { workspace = true }
+
+[lints]
+workspace = true

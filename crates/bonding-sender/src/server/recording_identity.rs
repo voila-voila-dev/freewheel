@@ -36,7 +36,7 @@ impl RecordingIdentities {
     pub(crate) fn get(&self, file: FileMark) -> io::Result<RecordingId> {
         fs::read_to_string(self.path(file))
             .ok()
-            .and_then(|text| parse_id(text.trim_end()))
+            .and_then(|text| RecordingId::from_hex(text.trim_end()))
             .map_or_else(|| self.renew(file), Ok)
     }
 
@@ -76,15 +76,4 @@ impl RecordingIdentities {
     fn path(&self, file: FileMark) -> PathBuf {
         self.directory.join(format!("{file}.{EXTENSION}"))
     }
-}
-
-fn parse_id(text: &str) -> Option<RecordingId> {
-    let mut bytes = [0; RecordingId::LEN];
-    if text.len() != 2 * bytes.len() || !text.bytes().all(|byte| byte.is_ascii_hexdigit()) {
-        return None;
-    }
-    for (index, byte) in bytes.iter_mut().enumerate() {
-        *byte = u8::from_str_radix(text.get(2 * index..2 * index + 2)?, 16).ok()?;
-    }
-    Some(RecordingId::from_bytes(bytes))
 }

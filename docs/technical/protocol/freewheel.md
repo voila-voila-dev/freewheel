@@ -451,7 +451,8 @@ the binaries only:
   byte not delivered), `IN_FLIGHT_CHUNKS` (8192).
 - `bonding_receiver::freewheel::RecordingSettings`: `FREEWHEEL_RECORDING_DIR` (where copies go;
   unset, background data is acknowledged and dropped), `FREEWHEEL_RECORDING_QUEUE_CHUNKS`
-  (chunks waiting for the disk; 4096), `FREEWHEEL_RECORDING_ACK_RANGES` (ranges per ACK; 16).
+  (chunks waiting for the disk; 4096), `FREEWHEEL_RECORDING_ACK_RANGES` (ranges per ACK; 16),
+  `FREEWHEEL_RECORDING_RESERVE_MB` (room always left on the disk for the rest of the server; 10000).
 - The lab: `RECORDING`, `RECORDING_BPS`, `RECORDING_DRAIN_S` (`labs/srtla-capture/README.md`,
   "Recording upload").
 
@@ -498,6 +499,18 @@ failed sync discards what it was to save: the box sends it again. A damaged map 
 that says more than the copy holds, counts as absent. A State only says what is in the map. Tests:
 `tests/recording_store.rs`, on a disk in memory that loses what was not synced, the power cut after
 every possible number of operations.
+
+**The reserve (M2 step 7).** `FileDisk` measures the room left (`statvfs`) every 16 MiB written. A chunk that would
+eat into the reserve is refused as by a full disk: the box is told `DiskFull`, waits, and asks again every 30 s.
+
+**A copy that moved (M2 step 7).** Once the archive has a recording ("The second copy" below), the server's copy
+leaves and a marker stays, `<recording id>.moved`: its length and a checksum. The box is then still told
+`Complete`, at that length, for good, and sends nothing. `RecordingStore::remove_leaving` does it, on the thread that writes
+the copies, so nothing else changes them: the archiver asks (`<recording id>.leaving`, the length it has); the copy
+goes only if it is whole and that long; the marker is safe on disk **before** the map, then the copy, are deleted. A
+moved recording that grows after all is received again whole, from its start. Tests: `tests/moved_recordings.rs`, the power
+cut after every possible number of operations; `tests/file_disk.rs`; in `bonding-sender`, `tests/recording_restarts.rs`
+(either side restarted: not one byte of a moved recording goes again).
 
 **Receiver.** With recordings (`Receiver::enable_recording`), each chunk of an open recording goes to
 `ReceiverIo::write_recording`; the server's (`RecordingWriter`) copies it into a bounded queue,
@@ -593,6 +606,34 @@ against 2962 (2955), `trace-city` 3043 against 3022 (3043), `trace-drive` 1974 a
 recording on the server, byte for byte, compared as soon as the box says all is safe. Here a crash
 is a `kill -9`; a real power cut, disk included, is M3's test.
 
+### The second copy (M2 step 7)
+
+`freewheel-archiver` (`crates/recording-archive`), a program of its own beside the receiver, copies each whole recording to
+a separate storage. Every minute, for each one, the oldest first:
+
+1. nothing written for 10 min: its SHA-256 is computed, it goes to the storage as `<name>.partial` (what is already there is
+   not sent again), its SHA-256 **computed by the storage** is compared, and only then does it get its final name. The
+   proof is written beside the server's copy: `<recording id>.archived`, text, saying where the recording is;
+2. 3 days later, the storage computes the SHA-256 again. The same: the receiver is asked to let its copy go. Not the
+   same, or gone: the proof is dropped, and the copy goes to the storage again.
+
+- **Nothing is deleted on the storage**, nor written again once it has its final name. A name taken by other bytes (a
+  recording that grew since, a damaged copy) stays, and the new copy is called `…-2`. Only a `.partial` is written over.
+- **Nothing is remembered in memory**: a crash at any moment is a pass that ended early.
+- **Names**: `<box public key>/<real name>.<8 digits of its id>.<extension>`, since a camera may give the same name twice.
+  Only letters, digits, `.`, `_` and `-`; anything else becomes `-`. The real names are read in
+  `FREEWHEEL_ARCHIVE_NAMES_DIR`, `<box public key>.json` being that box's `FREEWHEEL_UPLOAD_STATUS` (brought to the server
+  by M2 step 8). A recording without a name is archived under its id, and renamed when its name comes, as long as the
+  server has its copy.
+- **Access**: the system's `sftp` and `ssh`, one connection per operation, one key, the storage's own key pinned.
+
+Settings, all `FREEWHEEL_ARCHIVE_` +: `HOST`, `USER`, `KEY` (path of a private key), `KNOWN_HOSTS` (path; for
+port 23, `[host]:23 ssh-ed25519 …`), `PORT` (23), `DIRECTORY` (`recordings`), `NAMES_DIR` (none), `KEEP_LOCAL_S`
+(259200: 3 days), `SETTLE_S` (600), `PERIOD_S` (60); and the receiver's `FREEWHEEL_RECORDING_DIR`.
+
+Tests: `tests/archive.rs` (storage down, cut, damaging what it is given or what it holds; the server dying after every
+possible number of operations), and `labs/archive/run.sh`, the real programs and a real SSH server.
+
 ### Always reconnecting (M1b step 9)
 
 `freewheel-sender` starts whatever is missing, and waits for it: a network, the modems, the server's
@@ -623,7 +664,7 @@ Put it in memory (`/run`), not on the recordings' disk.
 | `safe_recordings`, `total_recordings`, `safe_bytes`, `total_bytes` | safe = on the server's disk |
 | `rate_bps` | what reached the server's disk over the last 30 s |
 | `remaining_s` | at that rate; `null` when nothing goes |
-| `recordings` | each one, oldest first: `name`, `bytes`, `safe_bytes`, `safe`, `unreadable` |
+| `recordings` | each one, oldest first: `id` (the name the server keeps it under; `null` for the moment it takes to draw it), `name`, `bytes`, `safe_bytes`, `safe`, `unreadable` |
 
 After a restart of the box, a recording counts as safe once the server said so again: the numbers
 start from zero and catch up as each recording is asked about.

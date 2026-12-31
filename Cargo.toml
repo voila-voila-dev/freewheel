@@ -15,6 +15,10 @@ rust-version = "1.95"
 aes-gcm = "0.10.3"
 chacha20poly1305 = "0.10.1"
 snow = { version = "0.10.0", features = ["risky-raw-split"] }
+# How much room a disk has left, M2 step 7 (`decisions.md`, 2026-12-31).
+rustix = { version = "1.1.7", default-features = false, features = ["std", "fs"] }
+# What proves a copy, M2 step 7 (same entry); already there for `snow`.
+sha2 = "0.10.9"
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

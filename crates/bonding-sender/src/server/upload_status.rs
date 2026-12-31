@@ -5,6 +5,8 @@
 
 use std::fmt;
 
+use bonding_protocol::freewheel::RecordingId;
+
 use super::json::Json;
 
 /// How the box is connected to the server.
@@ -38,6 +40,8 @@ pub enum UploadStage {
 /// One recording.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RecordingProgress {
+    /// Its name for good, the one the server keeps it under; `None` for the moment it takes to draw it.
+    pub id: Option<RecordingId>,
     /// Its file's name.
     pub name: String,
     /// Its length now.
@@ -121,6 +125,12 @@ impl UploadStatus {
             .iter()
             .map(|recording| {
                 object([
+                    (
+                        "id",
+                        recording
+                            .id
+                            .map_or(Json::Null, |id| Json::Text(id.to_string())),
+                    ),
                     ("name", Json::Text(recording.name.clone())),
                     ("bytes", Json::Number(recording.bytes)),
                     ("safe_bytes", Json::Number(recording.safe_bytes)),
@@ -168,7 +178,12 @@ impl UploadStatus {
                 .list()?
                 .iter()
                 .map(|recording| {
+                    let id = match recording.get("id")? {
+                        Json::Null => None,
+                        id => Some(RecordingId::from_hex(id.text()?)?),
+                    };
                     Some(RecordingProgress {
+                        id,
                         name: recording.get("name")?.text()?.to_owned(),
                         bytes: recording.get("bytes")?.number()?,
                         safe_bytes: recording.get("safe_bytes")?.number()?,
