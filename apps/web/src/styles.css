@@ -189,7 +189,8 @@ small {
 
 .preview figcaption {
 	position: absolute;
-	bottom: 6px;
+	/* What shows put on screen is at the bottom more often than at the top. */
+	top: 6px;
 	left: 6px;
 	padding: 2px 8px;
 	border-radius: 6px;
@@ -203,6 +204,10 @@ small {
 	display: grid;
 	grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
 	gap: 10px;
+}
+
+.cameras.alone {
+	grid-template-columns: 1fr;
 }
 
 /* What is touched */

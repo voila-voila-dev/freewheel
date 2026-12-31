@@ -9,6 +9,7 @@ Every physical part has a stand-in that runs on a laptop and in CI.
 | The whole live, from the box to a platform | ffmpeg films and ffmpeg stands for the platform, over the same emulated links (`labs/studio/`) | CI `studio` job |
 | The separate storage of the recordings (a Hetzner Storage Box) | OpenSSH in a container, on port 23, keys only, SFTP and the few commands Hetzner allows, no shell; a storage in memory that fails as told for the tests (`labs/archive/`, `crates/recording-archive/tests`) | CI `archive` and `rust` jobs |
 | The box's telemetry, over days of bad networks | The real agent and server in two network namespaces, cut, slowed and killed; a script gives the points (`labs/telemetry/`) | CI `telemetry` job |
+| The control room, from the touch to the air | The real page in a real browser of a phone's size, the real server and studio, killed during a live; ffmpeg films and stands for the platforms (`labs/control-room/`) | CI `control-room` job |
 | Camera (UVC MJPEG) | GStreamer `videotestsrc` → `jpegenc`; `v4l2loopback` device on Linux | encoder tests |
 | Hardware encoder (MPP) | Software `x265enc` in CI, MPP only in on-board tests | encoder tests |
 | Modems, SIM, signal | Fake `ModemManager` / `NetworkManager` adapters behind ports | `apps/agent` tests |

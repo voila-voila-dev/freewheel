@@ -7,7 +7,7 @@ import { useMessages } from "#/i18n/messages.ts";
 
 const CAMERA_RATIO = 16 / 9;
 
-/** What viewers see, large, and what each camera sees, small. */
+/** What viewers see, large, and what each camera sees, small; without a live, only the cameras. */
 export const Previews = ({
 	link,
 	show,
@@ -26,15 +26,21 @@ export const Previews = ({
 	const scene = show.scenes.find(({ id }) => id === shown)?.name ?? "";
 	return (
 		<section className="previews">
-			<Preview
-				link={link}
-				of={`outputs/${output.id}`}
-				label={isLive ? `${words.onAir} · ${scene}` : words.offAir}
-				isWanted={isLive}
-				ratio={output.width / output.height}
-				className={isLive ? "on-air" : ""}
-			/>
-			<div className="cameras">
+			{isLive && (
+				<Preview
+					link={link}
+					of={`outputs/${output.id}`}
+					label={`${words.onAir} · ${scene}`}
+					isWanted
+					ratio={output.width / output.height}
+					className="on-air"
+				/>
+			)}
+			<div
+				className={
+					!isLive && state.cameras.length === 1 ? "cameras alone" : "cameras"
+				}
+			>
 				{state.cameras.map(({ id, through }) => {
 					const camera = show.cameras.find((one) => one.id === id)?.name ?? id;
 					const isThere = through !== null;

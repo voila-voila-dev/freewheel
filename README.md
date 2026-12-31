@@ -39,9 +39,10 @@ live studio. Written from scratch, wire-compatible with [BELABOX](https://github
 | `crates/packet-capture` | Reads pcap captures; reports what upstream SRTLA does on the wire | — |
 | `crates/link-emulator` | Deterministic cellular emulator: traces, modem buffer, bursty loss, outages, handovers, address changes, reboots, uplink + downlink, radio power, data meter, synthetic traces, road scenarios | — |
 | `apps/agent` | On-board agent (Bun + Effect, one ARM64 executable): keeps the telemetry until the server has it; network, modems, live supervisor and tunnel come with M5 | `belaUI` |
-| `apps/server` | Own server (Bun + Effect): telemetry, where all of it stands; the control room next, bets and replays later | BELABOX cloud |
+| `apps/server` | Own server (Bun + Effect): telemetry, where all of it stands, the control room; bets and replays later | BELABOX cloud |
 | `apps/web` | TanStack Router + Effect: the box's control panel and the server dashboard | belaUI front |
 | `apps/freewheel.voila.dev` | The site, [freewheel.voila.dev](https://freewheel.voila.dev): docs (this `docs/` folder), demos, benchmark. Its own install | — |
+| `packages/at-a-glance` | Where the live, the recordings and the server stand, in plain words, in English and French | — |
 | `packages/domain` | Pure domain shared by every app (DDD, Effect Schema): telemetry outbox, positions… | — |
 | `packages/sqlite` | SQLite as the box and the server need it: what is committed survives a power cut | — |
 | `packages/typescript-config` | Shared TypeScript config | — |
@@ -54,6 +55,7 @@ live studio. Written from scratch, wire-compatible with [BELABOX](https://github
 | `labs/studio` | The live over bad links, from a box to a platform: links cut, receiver and studio killed, both ways in | — |
 | `labs/archive` | The recordings' second copy with the real programs, a storage that fails, everything killed | — |
 | `labs/telemetry` | The box's points on their way to the server: links cut, programs killed, disks full or replaced | — |
+| `labs/control-room` | The control room in a real browser, with the real server and studio | — |
 | `hardware/` | Enclosure and custom boards | — |
 | `docs/` | Architecture, testing strategy, decisions | — |
 

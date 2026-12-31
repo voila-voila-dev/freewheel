@@ -37,6 +37,11 @@ export class Phone {
 		return this.#view.evaluate<Result>(`(() => { ${script} })()`);
 	}
 
+	/** The language the page speaks. */
+	language(): Promise<string> {
+		return this.#run("return document.documentElement.lang;");
+	}
+
 	/** Whether the page has these words, anywhere. */
 	has(words: string): Promise<boolean> {
 		return this.#run(

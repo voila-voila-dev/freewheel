@@ -16,7 +16,6 @@
 	"refused": "The studio refused: {reason}",
 	"notHeard": "No answer: it may not be done. Look at the state, then try again.",
 	"onAir": "On air",
-	"offAir": "No live",
 	"noPicture": "No picture",
 	"cameras": "Cameras",
 	"cameraThere": "{camera}: there",

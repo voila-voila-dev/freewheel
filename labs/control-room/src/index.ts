@@ -73,7 +73,7 @@ const scenario = async () => {
 	await tellOfRecordings();
 	let server = await startServer(BOX);
 	const phone = await Phone.open();
-	const isFrench = await phone.has(glanceFr.studioSilent);
+	const isFrench = (await phone.language()) === "fr";
 	const words = isFrench ? fr : en;
 	const glance = isFrench ? glanceFr : glanceEn;
 	const live = glance.liveFor.split("{")[0] ?? "";
