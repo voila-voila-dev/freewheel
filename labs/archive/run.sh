@@ -20,7 +20,7 @@ fi
 mkdir -p "$out" "$root/.cache/lab-target"
 # In the same Debian as the lab, so that they run there unchanged.
 docker run --rm -v "$root:/src" -w /src -v freewheel-cargo-registry:/usr/local/cargo/registry \
-	-e CARGO_TARGET_DIR=/src/.cache/lab-target -e CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-}" rust:1.95.0-slim-trixie \
+	-e CARGO_TARGET_DIR=/src/.cache/lab-target -e CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-default}" rust:1.95.0-slim-trixie \
 	cargo build --quiet --release --locked -p recording-archive -p bonding-receiver -p bonding-sender
 docker build -q -t freewheel-archive-lab "$lab" > /dev/null
 
