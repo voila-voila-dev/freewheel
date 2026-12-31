@@ -623,7 +623,7 @@ a separate storage. Every minute, for each one, the oldest first:
 - **Names**: `<box public key>/<real name>.<8 digits of its id>.<extension>`, since a camera may give the same name twice.
   Only letters, digits, `.`, `_` and `-`; anything else becomes `-`. The real names are read in
   `FREEWHEEL_ARCHIVE_NAMES_DIR`, `<box public key>.json` being that box's `FREEWHEEL_UPLOAD_STATUS` (brought to the server
-  by M2 step 8). A recording without a name is archived under its id, and renamed when its name comes, as long as the
+  by the box's agent, [telemetry.md](telemetry.md)). A recording without a name is archived under its id, and renamed when its name comes, as long as the
   server has its copy.
 - **Access**: the system's `sftp` and `ssh`, one connection per operation, one key, the storage's own key pinned.
 

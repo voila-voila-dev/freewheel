@@ -33,6 +33,9 @@
 			}
 		}
 	},
+	"overrides": {
+		"@effect/platform-node-shared": "4.0.3"
+	},
 	"scripts": {
 		"check": "biome check",
 		"check-types": "bun run --filter '*' check-types",

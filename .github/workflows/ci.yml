@@ -349,14 +349,35 @@ jobs:
     runs-on: ubuntu-24.04-arm
     steps:
       - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.5.0
       - run: sudo apt-get update && sudo apt-get install -y shellcheck
-      - run: shellcheck labs/archive/run.sh labs/archive/in-lab.sh labs/archive/storage-box-shell
+      - run: shellcheck labs/build-apps.sh labs/archive/run.sh labs/archive/in-lab.sh labs/archive/storage-box-shell
       - run: labs/archive/run.sh
       - if: always()
         uses: actions/upload-artifact@v4
         with:
           name: archive
           path: .cache/archive/
+
+  telemetry:
+    # The box's points on their way to the server (M2 step 8), with the real programs: links cut, both killed at
+    # random, disks full, the box's replaced. Every point must be there, once.
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.5.0
+      - run: sudo apt-get update && sudo apt-get install -y shellcheck
+      - run: shellcheck labs/telemetry/*.sh
+      - run: labs/telemetry/run.sh
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: telemetry
+          path: .cache/telemetry/
 
   codec-bench:
     # What the studio's video would cost (M2 step 1): its decoders, libx264's presets,

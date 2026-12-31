@@ -136,3 +136,20 @@ fn the_rate_is_over_the_last_seconds() {
     }
     assert_eq!(last, 0, "nothing arrived for the whole window");
 }
+
+/// The agent and the server read the same file with their own schema (`packages/domain`), which refuses a field
+/// too many or too few.
+#[test]
+fn the_sample_shared_with_the_agent_and_the_server_is_what_is_written() {
+    let sample = include_str!("../../../packages/domain/fixtures/upload-status.json");
+    let keys = |text: &str| {
+        text.split('"')
+            .map(str::to_owned)
+            .filter(|word| word.contains('_'))
+            .collect::<Vec<_>>()
+    };
+    let status = UploadStatus::decode(sample);
+    let written = status.as_ref().map(UploadStatus::encode);
+    assert_eq!(written.as_deref().map(keys), Some(keys(sample)));
+    assert_eq!(written.as_deref().and_then(UploadStatus::decode), status);
+}

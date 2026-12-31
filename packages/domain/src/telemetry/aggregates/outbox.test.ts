@@ -1,16 +1,12 @@
 import { describe, expect, it } from "bun:test";
 import { Outbox } from "#telemetry/aggregates/outbox.ts";
-import { Position } from "#telemetry/value-objects/position.ts";
 
-const point = (atMs: number) =>
-	new Position({ atMs, latitude: 47.9, longitude: -1.6, altitude: null });
-
-const fill = (times: ReadonlyArray<number>) =>
-	times.map(point).reduce(Outbox.enqueue, Outbox.empty<Position>());
+const fill = (items: ReadonlyArray<number>) =>
+	items.reduce(Outbox.enqueue, Outbox.empty<number>());
 
 describe("Outbox", () => {
 	it("keeps every point while offline", () => {
-		const outbox = fill(Array.from({ length: 3 * 3600 }, (_, s) => s * 1000));
+		const outbox = fill(Array.from({ length: 3 * 3600 }, (_, s) => s));
 		expect(outbox.pending).toHaveLength(10_800);
 	});
 
@@ -18,7 +14,7 @@ describe("Outbox", () => {
 		const outbox = fill([1, 2, 3]);
 		const lastSent = Outbox.batch(outbox, 2).at(-1)?.seq ?? -1;
 		const after = Outbox.acknowledge(outbox, lastSent);
-		expect(after.pending.map((entry) => entry.item.atMs)).toEqual([3]);
+		expect(after.pending.map((entry) => entry.item)).toEqual([3]);
 	});
 
 	it("resends the same items when an acknowledgement is lost", () => {

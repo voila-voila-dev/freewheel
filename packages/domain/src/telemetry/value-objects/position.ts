@@ -1,11 +1,12 @@
 import { Schema } from "effect";
 
-/** A GPS fix as the box records it. */
+const degrees = (most: number) =>
+	Schema.Number.check(Schema.isBetween({ minimum: -most, maximum: most }));
+
+/** A GPS fix as the box records it: the data of a telemetry point of the kind `position`. */
 export class Position extends Schema.Class<Position>("Position")({
-	/** Unix time in milliseconds. */
-	atMs: Schema.Number,
-	latitude: Schema.Number,
-	longitude: Schema.Number,
+	latitude: degrees(90),
+	longitude: degrees(180),
 	/** Metres above sea level; null when the fix has no altitude. */
-	altitude: Schema.NullOr(Schema.Number),
+	altitude: Schema.NullOr(Schema.Finite),
 }) {}

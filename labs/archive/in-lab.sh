@@ -2,14 +2,15 @@
 # One scenario of run.sh, inside the lab's container: in-lab.sh <scenario>
 #
 #   /box ─ freewheel-sender ─▶ freewheel-receiver ─ /server ─ freewheel-archiver ─SSH, port 23─▶ sshd ─ /storage
+#          └ status ─ freewheel-agent ─HTTP─▶ freewheel-server ─ real names ─┘
 #
 # Each program is started again when it ends, as systemd does.
 set -euo pipefail
 
-readonly BIN=/opt/freewheel OUT=/out
+readonly BIN=/opt/freewheel APPS=/opt/freewheel-apps OUT=/out
 readonly BOX=/box SERVER=/server STORAGE=/storage/recordings/plaintext RUN=/run/lab
 readonly COPIES="$SERVER/plaintext"
-readonly STATUS="$RUN/boxes/plaintext.json"
+readonly STATUS="$RUN/upload-status.json"
 readonly RECEIVER_PORT=5000 SENDER_PORT=6000 SRT_PORT=5002
 readonly RECORDING_BYTES=3000000
 readonly STARTED_AGAIN_AFTER_S=0.3
@@ -21,6 +22,9 @@ export FREEWHEEL_RECORDING_DIR="$SERVER" FREEWHEEL_RECORDING_RESERVE_MB=10
 export FREEWHEEL_RECORDINGS_DIR="$BOX" FREEWHEEL_UPLOAD_STATUS="$STATUS"
 export FREEWHEEL_ARCHIVE_HOST=127.0.0.1 FREEWHEEL_ARCHIVE_USER=storage FREEWHEEL_ARCHIVE_KEY="$RUN/archive.key"
 export FREEWHEEL_ARCHIVE_KNOWN_HOSTS="$RUN/known_hosts" FREEWHEEL_ARCHIVE_NAMES_DIR="$RUN/boxes"
+export FREEWHEEL_SERVER_ADDRESS=127.0.0.1 FREEWHEEL_SERVER_DIR="$RUN/telemetry" FREEWHEEL_BOXES="$RUN/box-addresses"
+export FREEWHEEL_SERVER_URL=http://127.0.0.1:7000 FREEWHEEL_AGENT_DIR="$RUN/agent" FREEWHEEL_AGENT_SOCKET="$RUN/agent.sock"
+export FREEWHEEL_STATUS_PERIOD_S=0.5
 export FREEWHEEL_ARCHIVE_KEEP_LOCAL_S=5 FREEWHEEL_ARCHIVE_SETTLE_S=1 FREEWHEEL_ARCHIVE_PERIOD_S=1
 
 FAILURES=0
@@ -72,17 +76,22 @@ prepare() {
 	chmod 644 /run/sshd/authorized_keys
 	echo "[127.0.0.1]:23 $(cut -d' ' -f1,2 /run/sshd/host_key.pub)" > "$FREEWHEEL_ARCHIVE_KNOWN_HOSTS"
 	echo 127.0.0.1 > "$RUN/links"
+	echo "127.0.0.1 plaintext" > "$FREEWHEEL_BOXES"
 	storage_up
 }
 
 start_receiver() { keep_running receiver "$BIN/freewheel-receiver" "$RECEIVER_PORT" 127.0.0.1 "$SRT_PORT" & }
 start_sender() { keep_running sender "$BIN/freewheel-sender" "$SENDER_PORT" 127.0.0.1 "$RECEIVER_PORT" "$RUN/links" & }
 start_archiver() { keep_running archiver "$BIN/freewheel-archiver" & }
+start_agent() { keep_running agent "$APPS/freewheel-agent" & }
+start_server() { keep_running server "$APPS/freewheel-server" & }
 
 start_all() {
 	start_receiver
 	start_sender
 	start_archiver
+	start_agent
+	start_server
 }
 
 # record <name> [bytes]: one more recording on the box, finished.
@@ -229,12 +238,14 @@ scenario_killed() {
 	for number in $(seq 1 60); do
 		if [ $((number % 5)) = 1 ]; then record "ride-$number.ts"; fi
 		sleep "0.$((RANDOM % 10))"
-		kill=$((RANDOM % 5))
+		kill=$((RANDOM % 7))
 		case "$kill" in
 			0) pkill -KILL freewheel-recei || true ;;
 			1) pkill -KILL freewheel-send || true ;;
 			2 | 3) pkill -KILL freewheel-archi || true ;;
 			4) storage_down && storage_up ;;
+			5) pkill -KILL freewheel-agent || true ;;
+			6) pkill -KILL freewheel-serve || true ;;
 		esac
 		if [ $((number % 4)) = 0 ]; then
 			lost >> "$OUT/lost"

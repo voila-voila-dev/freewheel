@@ -5,7 +5,7 @@
 # whole on the server or on the storage.
 #   run.sh [scenario…]      every scenario of in-lab.sh by default
 #   KILLS_SEED=<n> draws the kills again.
-# Needs Docker. Everything stays in .cache/archive/. Nothing leaves this machine.
+# Needs Docker and Bun. Everything stays in .cache/archive/. Nothing leaves this machine.
 set -euo pipefail
 
 lab=$(cd "$(dirname "$0")" && pwd)
@@ -22,6 +22,7 @@ mkdir -p "$out" "$root/.cache/lab-target"
 docker run --rm -v "$root:/src" -w /src -v freewheel-cargo-registry:/usr/local/cargo/registry \
 	-e CARGO_TARGET_DIR=/src/.cache/lab-target -e CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-default}" rust:1.95.0-slim-trixie \
 	cargo build --quiet --release --locked -p recording-archive -p bonding-receiver -p bonding-sender
+"$lab/../build-apps.sh"
 docker build -q -t freewheel-archive-lab "$lab" > /dev/null
 
 failed=0
@@ -31,7 +32,7 @@ for scenario in "${scenarios[@]}"; do
 	mkdir -p "$out/$scenario"
 	# The server's disk is small and in memory: it can be filled.
 	docker run --rm --tmpfs /server:size=64m -e KILLS_SEED="${KILLS_SEED:-$RANDOM}" \
-		-v "$root/.cache/lab-target/release:/opt/freewheel:ro" -v "$lab/in-lab.sh:/opt/in-lab.sh:ro" \
+		-v "$root/.cache/lab-target/release:/opt/freewheel:ro" -v "$root/.cache/lab-apps:/opt/freewheel-apps:ro" -v "$lab/in-lab.sh:/opt/in-lab.sh:ro" \
 		-v "$out/$scenario:/out" freewheel-archive-lab /opt/in-lab.sh "$scenario" || failed=$((failed + 1))
 done
 echo
