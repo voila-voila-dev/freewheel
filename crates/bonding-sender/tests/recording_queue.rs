@@ -3,8 +3,10 @@
 use std::fs;
 use std::time::Duration;
 
+use bonding_protocol::freewheel::RecordingId;
 use bonding_sender::server::{ASIDE_FOR, FileMark, ListedRecording, RecordingQueue};
 
+const ID: RecordingId = RecordingId::from_bytes([3; RecordingId::LEN]);
 const NOW: Duration = Duration::from_secs(1);
 
 /// `count` marks of real files: marks only come from files.
@@ -95,8 +97,27 @@ fn a_file_written_again_needs_a_new_id() {
     assert_eq!(another(&queue), Some((true, 0)));
     queue.update(listed(&marks, &[12]));
     assert_eq!(another(&queue), Some((true, 0)), "until it has it");
-    queue.on_opened(marks[0]);
+    queue.on_opened(marks[0], ID);
     assert_eq!(another(&queue), Some((false, 0)));
     queue.on_another_recording(marks[0]);
     assert_eq!(another(&queue), Some((true, 0)));
+}
+
+#[test]
+fn a_recording_keeps_its_id_until_it_is_another_one() {
+    let marks = marks(2);
+    let mut queue = RecordingQueue::default();
+    queue.update(listed(&marks, &[10, 20]));
+    assert_eq!(queue.without_id(), marks);
+    queue.on_id(marks[0], ID);
+    assert_eq!(queue.without_id(), marks[1..]);
+    queue.update(listed(&marks, &[15, 20]));
+    assert_eq!(queue.recordings()[0].id, Some(ID), "it grew");
+    // Written again: its old id must not name it, and only opening it draws a new one.
+    queue.update(listed(&marks, &[5, 20]));
+    assert_eq!(queue.recordings()[0].id, None);
+    assert_eq!(queue.without_id(), marks[1..]);
+    queue.on_opened(marks[0], ID);
+    queue.on_another_recording(marks[0]);
+    assert_eq!(queue.recordings()[0].id, None);
 }

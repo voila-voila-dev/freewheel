@@ -17,10 +17,34 @@ impl RecordingId {
         Self(bytes)
     }
 
+    /// The id written as 32 hexadecimal digits; `None` for anything else.
+    #[must_use]
+    pub fn from_hex(text: &str) -> Option<Self> {
+        let digits = text.as_bytes();
+        if digits.len() != 2 * Self::LEN {
+            return None;
+        }
+        let mut bytes = [0; Self::LEN];
+        for (byte, pair) in bytes.iter_mut().zip(digits.chunks_exact(2)) {
+            let (high, low) = (hex_value(*pair.first()?)?, hex_value(*pair.get(1)?)?);
+            *byte = high << 4 | low;
+        }
+        Some(Self(bytes))
+    }
+
     /// Its bytes, as on the wire.
     #[must_use]
     pub const fn bytes(&self) -> &[u8; Self::LEN] {
         &self.0
+    }
+}
+
+const fn hex_value(digit: u8) -> Option<u8> {
+    match digit {
+        b'0'..=b'9' => Some(digit - b'0'),
+        b'a'..=b'f' => Some(digit - b'a' + 10),
+        b'A'..=b'F' => Some(digit - b'A' + 10),
+        _ => None,
     }
 }
 

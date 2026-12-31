@@ -1,0 +1,10 @@
+# The storage box of the lab: what Hetzner's lets in, and nothing else.
+Port 23
+HostKey /run/sshd/host_key
+AuthenticationMethods publickey
+AuthorizedKeysFile /run/sshd/authorized_keys
+StrictModes no
+UsePAM no
+AllowTcpForwarding no
+X11Forwarding no
+Subsystem sftp internal-sftp

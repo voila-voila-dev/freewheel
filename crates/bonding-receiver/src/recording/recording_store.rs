@@ -25,6 +25,8 @@ struct Copy {
     /// The recording's whole length, once the box said it ended.
     ended_bytes: Option<u64>,
     whole: bool,
+    /// The archive has it: only a marker is left here.
+    moved: bool,
     disk_full: bool,
     last_used_us: u64,
 }
@@ -121,6 +123,17 @@ impl<D: RecordingDisk> RecordingStore<D> {
         if copy.safe.contains(range) || copy.written.contains(range) {
             return Ok(());
         }
+        if copy.moved {
+            // It grew after all. What it had is not here any more: all of it is received again, and the archive
+            // keeps what it has.
+            self.disk.unmark_moved(&key)?;
+            self.disk.remove_copy(&key)?;
+            *copy = Copy {
+                ended_bytes: copy.ended_bytes,
+                last_used_us: copy.last_used_us,
+                ..Copy::default()
+            };
+        }
         if copy.whole {
             self.disk.set_whole(&key, false)?;
             copy.whole = false;
@@ -171,6 +184,43 @@ impl<D: RecordingDisk> RecordingStore<D> {
             kept
         });
     }
+
+    /// Lets go of the copies the archive asked to leave, each one only if it is whole and as long as what the
+    /// archive has. The marker is there before anything is deleted. Calls `done` for each: `true` if it left, `false`
+    /// if it stays (it changed since: the archive will ask again).
+    pub fn remove_leaving(
+        &mut self,
+        now_us: u64,
+        mut done: impl FnMut(&RecordingKey, io::Result<bool>),
+    ) {
+        for (key, archived_bytes) in self.disk.leaving() {
+            let copy = copy(&mut self.disk, &mut self.copies, now_us, &key);
+            let result = remove(&mut self.disk, &key, copy, archived_bytes);
+            done(&key, result);
+        }
+    }
+}
+
+fn remove<D: RecordingDisk>(
+    disk: &mut D,
+    key: &RecordingKey,
+    copy: &mut Copy,
+    archived_bytes: u64,
+) -> io::Result<bool> {
+    let archived = copy.whole
+        && copy.written.is_empty()
+        && copy.safe.beyond().is_empty()
+        && copy.safe.contiguous_bytes() == archived_bytes;
+    // Already moved: a crash came before the end.
+    if archived && !copy.moved {
+        disk.mark_moved(key, archived_bytes)?;
+        copy.moved = true;
+    }
+    if copy.moved {
+        disk.remove_copy(key)?;
+    }
+    disk.forget_leaving(key)?;
+    Ok(copy.moved)
 }
 
 /// `key`'s copy, read from the disk if nothing is known of it yet.
@@ -181,6 +231,19 @@ fn copy<'a, D: RecordingDisk>(
     key: &RecordingKey,
 ) -> &'a mut Copy {
     let copy = copies.entry(*key).or_insert_with(|| {
+        if let Some(bytes) = disk.moved_bytes(key) {
+            let mut safe = HeldRanges::default();
+            safe.insert(ByteRange {
+                start: 0,
+                end: bytes,
+            });
+            return Copy {
+                safe,
+                whole: true,
+                moved: true,
+                ..Copy::default()
+            };
+        }
         let Some(loaded) = disk.load(key) else {
             return Copy::default();
         };

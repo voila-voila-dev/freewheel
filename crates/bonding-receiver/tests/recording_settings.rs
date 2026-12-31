@@ -5,8 +5,8 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 
 use bonding_receiver::freewheel::{
-    ACKNOWLEDGED_RANGES_VARIABLE, DIRECTORY_VARIABLE, MAX_ACKNOWLEDGED_RANGES, RecordingSettings,
-    WRITER_QUEUE_CHUNKS_VARIABLE,
+    ACKNOWLEDGED_RANGES_VARIABLE, DIRECTORY_VARIABLE, MAX_ACKNOWLEDGED_RANGES, RESERVE_VARIABLE,
+    RecordingSettings, WRITER_QUEUE_CHUNKS_VARIABLE,
 };
 
 fn read(variables: &[(&str, &str)]) -> Result<Option<RecordingSettings>, String> {
@@ -42,11 +42,13 @@ fn every_number_is_a_setting() {
             (DIRECTORY_VARIABLE, "/var/recordings"),
             (WRITER_QUEUE_CHUNKS_VARIABLE, "100"),
             (ACKNOWLEDGED_RANGES_VARIABLE, "4"),
+            (RESERVE_VARIABLE, "500"),
         ]),
         Ok(Some(RecordingSettings {
             directory: PathBuf::from("/var/recordings"),
             writer_queue_chunks: 100,
             acknowledged_ranges: 4,
+            reserve_bytes: 500_000_000,
         }))
     );
 }
@@ -58,6 +60,8 @@ fn a_setting_out_of_range_is_refused_with_its_variable() {
         (WRITER_QUEUE_CHUNKS_VARIABLE, "0"),
         (WRITER_QUEUE_CHUNKS_VARIABLE, "many"),
         (ACKNOWLEDGED_RANGES_VARIABLE, "0"),
+        (RESERVE_VARIABLE, "-1"),
+        (RESERVE_VARIABLE, "10 GB"),
         (ACKNOWLEDGED_RANGES_VARIABLE, too_many.as_str()),
     ] {
         let error = read(&[(DIRECTORY_VARIABLE, "/var/r"), (variable, value)])

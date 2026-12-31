@@ -5,15 +5,13 @@
 
 use bonding_protocol::freewheel::ByteRange;
 
+use super::checksum::{WORD_LEN, checked_body, with_checksum, word};
 use super::held_ranges::HeldRanges;
 
 /// `FWRMAP`, then the format's version.
 const MAGIC: u64 = u64::from_be_bytes(*b"FWRMAP\x00\x01");
-const WORD_LEN: usize = 8;
 /// Magic, count and checksum.
 const FIXED_WORDS: usize = 3;
-const FNV_OFFSET_BASIS: u64 = 0xCBF2_9CE4_8422_2325;
-const FNV_PRIME: u64 = 0x0000_0100_0000_01B3;
 
 /// The map that says `held` is safe.
 #[must_use]
@@ -26,18 +24,14 @@ pub fn encode_map(held: &HeldRanges) -> Vec<u8> {
         out.extend(run.start.to_be_bytes());
         out.extend(run.end.to_be_bytes());
     }
-    out.extend(checksum(&out).to_be_bytes());
-    out
+    with_checksum(out)
 }
 
 /// Reads a map; `None` if it is damaged in any way: a cut, a changed byte, runs that are empty,
 /// out of order or touching.
 #[must_use]
 pub fn decode_map(bytes: &[u8]) -> Option<HeldRanges> {
-    let (body, stored) = bytes.split_at_checked(bytes.len().checked_sub(WORD_LEN)?)?;
-    if word(stored)? != checksum(body) {
-        return None;
-    }
+    let body = checked_body(bytes)?;
     let mut words = body.chunks(WORD_LEN).map(word);
     if words.next()?? != MAGIC {
         return None;
@@ -58,15 +52,4 @@ pub fn decode_map(bytes: &[u8]) -> Option<HeldRanges> {
         held.insert(run);
     }
     Some(held)
-}
-
-fn word(bytes: &[u8]) -> Option<u64> {
-    Some(u64::from_be_bytes(bytes.try_into().ok()?))
-}
-
-/// FNV-1a: finds a torn or rotten map, not a forged one (the server's own disk is trusted).
-fn checksum(bytes: &[u8]) -> u64 {
-    bytes.iter().fold(FNV_OFFSET_BASIS, |hash, byte| {
-        (hash ^ u64::from(*byte)).wrapping_mul(FNV_PRIME)
-    })
 }

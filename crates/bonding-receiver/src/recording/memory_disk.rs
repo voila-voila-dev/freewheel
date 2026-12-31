@@ -22,6 +22,8 @@ struct MemoryCopy {
 #[derive(Debug, Clone, Default)]
 pub struct MemoryDisk {
     copies: HashMap<RecordingKey, MemoryCopy>,
+    moved: HashMap<RecordingKey, u64>,
+    leaving: HashMap<RecordingKey, u64>,
     /// Writes fail: the disk is full.
     pub full: bool,
     /// The next this many writes fail, for no reason the caller can fix.
@@ -48,6 +50,11 @@ impl MemoryDisk {
     /// Every recording it has a copy of.
     pub fn keys(&self) -> impl Iterator<Item = &RecordingKey> {
         self.copies.keys()
+    }
+
+    /// The archive has `bytes` of `key`, and asks its copy to leave.
+    pub fn ask_to_leave(&mut self, key: RecordingKey, bytes: u64) {
+        self.leaving.insert(key, bytes);
     }
 
     /// Damages the copy's map: its last byte changes.
@@ -141,6 +148,45 @@ impl RecordingDisk for MemoryDisk {
 
     fn has_room(&mut self) -> bool {
         !self.full
+    }
+
+    fn moved_bytes(&mut self, key: &RecordingKey) -> Option<u64> {
+        self.moved.get(key).copied()
+    }
+
+    fn mark_moved(&mut self, key: &RecordingKey, bytes: u64) -> io::Result<()> {
+        self.operate()?;
+        self.moved.insert(*key, bytes);
+        Ok(())
+    }
+
+    fn unmark_moved(&mut self, key: &RecordingKey) -> io::Result<()> {
+        self.operate()?;
+        self.moved.remove(key);
+        Ok(())
+    }
+
+    fn remove_copy(&mut self, key: &RecordingKey) -> io::Result<()> {
+        self.operate()?;
+        if let Some(copy) = self.copies.get_mut(key) {
+            copy.map.clear();
+        }
+        self.operate()?;
+        self.copies.remove(key);
+        Ok(())
+    }
+
+    fn leaving(&mut self) -> Vec<(RecordingKey, u64)> {
+        self.leaving
+            .iter()
+            .map(|(key, bytes)| (*key, *bytes))
+            .collect()
+    }
+
+    fn forget_leaving(&mut self, key: &RecordingKey) -> io::Result<()> {
+        self.operate()?;
+        self.leaving.remove(key);
+        Ok(())
     }
 }
 

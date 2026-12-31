@@ -17,6 +17,7 @@ DJI Mic (UAC via camera) ──────────────┤
                          │ freewheel-studio: decode → scenes →      │
                          │   encode → YouTube, Twitch               │
                          │ telemetry, recordings, control room      │
+                         │ freewheel-archiver ─SSH─▶ 2nd storage    │
                          └──────▲───────────────────▲──────────────┘
                                 │ tunnel            │ HTTPS
                               owner             moderators

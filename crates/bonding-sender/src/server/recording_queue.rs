@@ -3,6 +3,8 @@
 use std::ffi::{OsStr, OsString};
 use std::time::Duration;
 
+use bonding_protocol::freewheel::RecordingId;
+
 use super::file_mark::FileMark;
 
 /// A recording that could not be read is left aside this long, then tried again.
@@ -24,6 +26,8 @@ pub struct ListedRecording {
 pub struct QueuedRecording {
     /// What the directory shows of it.
     pub listed: ListedRecording,
+    /// Its name for good, once it has one.
+    pub id: Option<RecordingId>,
     /// Bytes known to be on the server's disk, from its start.
     pub safe_bytes: u64,
     /// The server said it has it whole, at the length of `safe_bytes`.
@@ -77,6 +81,7 @@ impl RecordingQueue {
                     },
                     shorter_or_new => QueuedRecording {
                         listed,
+                        id: None,
                         safe_bytes: 0,
                         whole: false,
                         answered: false,
@@ -120,6 +125,7 @@ impl RecordingQueue {
     /// The server knows another recording under this one's id: it needs a new one.
     pub fn on_another_recording(&mut self, mark: FileMark) {
         if let Some(recording) = self.find(mark) {
+            recording.id = None;
             recording.safe_bytes = 0;
             recording.whole = false;
             recording.answered = false;
@@ -127,9 +133,27 @@ impl RecordingQueue {
         }
     }
 
-    /// The recording is open, under its own id.
-    pub fn on_opened(&mut self, mark: FileMark) {
+    /// The files without an id yet, those that need a new one aside.
+    #[must_use]
+    pub fn without_id(&self) -> Vec<FileMark> {
+        self.recordings
+            .iter()
+            .filter(|recording| recording.id.is_none() && !recording.another)
+            .map(|recording| recording.listed.mark)
+            .collect()
+    }
+
+    /// The recording's id is `id`.
+    pub fn on_id(&mut self, mark: FileMark, id: RecordingId) {
         if let Some(recording) = self.find(mark) {
+            recording.id = Some(id);
+        }
+    }
+
+    /// The recording is open, under its own id.
+    pub fn on_opened(&mut self, mark: FileMark, id: RecordingId) {
+        if let Some(recording) = self.find(mark) {
+            recording.id = Some(id);
             recording.aside_until = None;
             recording.another = false;
         }

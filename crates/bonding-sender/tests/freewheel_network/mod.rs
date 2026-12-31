@@ -391,6 +391,21 @@ impl Network {
             .is_some_and(|(disk, key)| disk.is_whole(key))
     }
 
+    /// The archive asks that the server's copy of the box's current recording, of `bytes`, leaves; the
+    /// server lets it go.
+    pub fn let_copy_leave(&mut self, bytes: u64) {
+        let Some(key) = self.stored_copy().map(|(_, key)| *key) else {
+            unreachable!("the server has a copy")
+        };
+        self.disk().ask_to_leave(key, bytes);
+        let now_us = self.now_us;
+        if let Some(store) = &mut self.receiver_side.store {
+            store.remove_leaving(now_us, |key, result| {
+                assert!(matches!(result, Ok(true)), "{key:?}: {result:?}");
+            });
+        }
+    }
+
     /// Where the server keeps the box's current recording.
     fn stored_copy(&self) -> Option<(&MemoryDisk, &RecordingKey)> {
         let disk = self.receiver_side.store.as_ref()?.disk();

@@ -242,3 +242,50 @@ fn any_mix_of_restarts_and_outages_ends_whole() {
         assert_safe_within(&mut network, 60);
     }
 }
+
+/// The server copied the recording elsewhere and let its own copy go: only a marker is left.
+fn move_away(network: &mut Network) {
+    let bytes = network.recording().len() as u64;
+    network.let_copy_leave(bytes);
+    assert_eq!(network.recording_copy(), [0_u8; 0], "the copy is gone");
+}
+
+#[test]
+fn a_box_asking_for_a_moved_recording_sends_nothing() {
+    let restarts: [(&str, Restart); 4] = [
+        ("box", Network::restart_sender),
+        ("server", Network::restart_receiver),
+        ("server's power", Network::cut_receiver_power),
+        ("both", |network| {
+            network.cut_receiver_power();
+            network.restart_sender();
+        }),
+    ];
+    for encrypted in [false, true] {
+        for (what, restart) in restarts {
+            let mut network = network(encrypted, 1_000_000);
+            assert_safe_within(&mut network, 20);
+            move_away(&mut network);
+            let received = network.recording_bytes_received();
+            restart(&mut network);
+            network.run(60 * S, 0);
+            assert!(safe(&network), "{what}, encrypted {encrypted}");
+            assert_eq!(
+                network.recording_bytes_received(),
+                received,
+                "{what}, encrypted {encrypted}: nothing goes again"
+            );
+        }
+    }
+}
+
+#[test]
+fn a_moved_recording_that_grows_after_all_is_received_whole_again() {
+    let mut network = network(true, 500_300);
+    assert_safe_within(&mut network, 20);
+    move_away(&mut network);
+    network.record(&random_bytes(300_100, 5));
+    network.run(100 * MS, 0);
+    assert!(!safe(&network));
+    assert_safe_within(&mut network, 60);
+}
