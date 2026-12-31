@@ -78,6 +78,10 @@ dt,
 	color: var(--quiet);
 }
 
+h3 small {
+	color: var(--quiet);
+}
+
 small {
 	display: block;
 	font-size: 13px;

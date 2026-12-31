@@ -57,6 +57,14 @@
         "vite": "catalog:",
       },
     },
+    "labs/control-room": {
+      "name": "@freewheel/control-room-lab",
+      "devDependencies": {
+        "@freewheel/typescript-config": "workspace:*",
+        "@types/bun": "catalog:",
+        "typescript": "catalog:",
+      },
+    },
     "packages/at-a-glance": {
       "name": "@freewheel/at-a-glance",
       "dependencies": {
@@ -162,6 +170,8 @@
     "@freewheel/at-a-glance": ["@freewheel/at-a-glance@workspace:packages/at-a-glance"],
 
     "@freewheel/bench": ["@freewheel/bench@workspace:scripts/bench"],
+
+    "@freewheel/control-room-lab": ["@freewheel/control-room-lab@workspace:labs/control-room"],
 
     "@freewheel/domain": ["@freewheel/domain@workspace:packages/domain"],
 

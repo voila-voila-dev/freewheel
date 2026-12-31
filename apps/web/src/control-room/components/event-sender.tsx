@@ -1,3 +1,5 @@
+import { span } from "@freewheel/at-a-glance/amounts";
+import { fill } from "@freewheel/at-a-glance/messages";
 import type { EventKind } from "@freewheel/domain/studio/value-objects/cue";
 import type { Id } from "@freewheel/domain/studio/value-objects/id";
 import type { Show } from "@freewheel/domain/studio/value-objects/show";
@@ -5,6 +7,14 @@ import type { HeldValue } from "@freewheel/domain/studio/value-objects/value";
 import { useState } from "react";
 import type { RoomControls } from "#/control-room/use-room.ts";
 import { useMessages } from "#/i18n/messages.ts";
+
+/** For how long an event takes the air; `null` when it only changes values. */
+const secondsOnAir = (show: Show, event: EventKind): number | null => {
+	const lasting = show.cues
+		.filter((cue) => cue.event === event.id && cue.views.length > 0)
+		.map(({ lastsSeconds }) => lastsSeconds);
+	return lasting.length === 0 ? null : Math.max(...lasting);
+};
 
 type Said = Readonly<Record<Id, HeldValue>>;
 
@@ -18,7 +28,11 @@ const EventForm = ({
 	readonly event: EventKind;
 	readonly controls: RoomControls;
 }) => {
-	const { room: words } = useMessages();
+	const { room: words, glance } = useMessages();
+	const seconds = secondsOnAir(show, event);
+	const lasts = seconds !== null && (
+		<small>{fill(words.lasts, { span: span(seconds, glance) })}</small>
+	);
 	const [said, setSaid] = useState<Said>({});
 	const tell = (all: Said) => {
 		controls.ask({ do: "event", event: event.id, said: all });
@@ -29,6 +43,7 @@ const EventForm = ({
 		return (
 			<button type="button" className="wide" onClick={() => tell({})}>
 				{event.name}
+				{lasts}
 			</button>
 		);
 	}
@@ -52,7 +67,10 @@ const EventForm = ({
 				tell(said);
 			}}
 		>
-			<h3>{event.name}</h3>
+			<h3>
+				{event.name}
+				{lasts}
+			</h3>
 			{details.map(({ value, list }) => {
 				const slot = show.values.find(({ id }) => id === value);
 				const entries = show.lists.find(({ id }) => id === list)?.entries;

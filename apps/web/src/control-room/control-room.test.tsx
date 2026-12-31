@@ -332,7 +332,7 @@ describe("the control room", () => {
 		const words = buttons(page).map((one) => one.words);
 		expect(words).toContain("Giant screen");
 		expect(words).toContain("10 · Alex Durand");
-		expect(words).toContain("Corner");
+		expect(words).toContain("Corner 5 s à l'antenne");
 		// Drawn for the giant screen, not for the stream.
 		expect(words).not.toContain("Player's card");
 		expect(page).toContain("Close : absente");

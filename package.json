@@ -9,6 +9,7 @@
 			"apps/agent",
 			"apps/server",
 			"apps/web",
+			"labs/control-room",
 			"packages/*",
 			"scripts/*"
 		],
