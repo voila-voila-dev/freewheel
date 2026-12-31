@@ -226,6 +226,12 @@ describe("the control room", () => {
 		expect(page).toContain("boîtier : absent");
 	});
 
+	it("does not say viewers see the waiting scene before they do", () => {
+		const cameras = [{ id: "bike", through: null }];
+		const page = draw(room(news({ state: { cameras } })));
+		expect(notices(page)).toEqual([["warning", fr.room.cameraMissingNow]]);
+	});
+
 	it("says when the camera comes by its backup", () => {
 		const cameras = [{ id: "bike", through: "srtla" }];
 		const page = draw(room(news({ state: { cameras } })));

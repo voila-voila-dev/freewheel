@@ -21,11 +21,14 @@ const cameraNotices = (
 	{ room }: Messages,
 ): ReadonlyArray<Notice> => {
 	if (state.cameras.every(({ through }) => through === null)) {
-		const shown = state.outputs[0]?.shown;
+		const [output] = show.outputs;
+		const shown = state.outputs.find(({ id }) => id === output?.id)?.shown;
+		// Its last picture stays for a moment, until the waiting scene takes its place.
+		const isWaiting =
+			output?.scenes.kind === "own" && output.scenes.waiting === shown;
 		const scene = show.scenes.find(({ id }) => id === shown)?.name ?? "";
-		const isHidden = state.outputs.every((output) => output.private);
-		if (state.onAir !== "live" || isHidden) {
-			return [{ tone: "warning", text: room.cameraAwayBeforeLive }];
+		if (state.onAir !== "live" || !isWaiting) {
+			return [{ tone: "warning", text: room.cameraMissingNow }];
 		}
 		return [{ tone: "bad", text: fill(room.cameraAway, { scene }) }];
 	}

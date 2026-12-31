@@ -6,7 +6,7 @@
 	"studioSilent": "The studio does not answer. It starts again by itself; nothing can be changed until then.",
 	"privateOn": "Private: nobody sees or hears the camera.",
 	"cameraAway": "No picture from the camera: viewers see “{scene}”.",
-	"cameraAwayBeforeLive": "No picture from the camera.",
+	"cameraMissingNow": "No picture from the camera.",
 	"cameraByBackup": "{camera} comes by its backup way in ({input}).",
 	"soundOff": "Sound off: viewers hear nothing.",
 	"platformCut": "{platform} is cut, the studio tries again: {problem}",
