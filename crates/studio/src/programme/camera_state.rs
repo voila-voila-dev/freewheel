@@ -80,6 +80,15 @@ impl CameraState {
             .map(|(id, _)| id)
     }
 
+    /// The way in that gives pictures, whether a live shows them or not.
+    pub fn flowing(&self, now_us: u64, settings: &Settings) -> Option<&Id> {
+        let on = self.on.and_then(|index| self.inputs.get(index));
+        on.into_iter()
+            .chain(&self.inputs)
+            .find(|(_, input)| input.is_flowing(now_us, settings))
+            .map(|(id, _)| id)
+    }
+
     /// Takes the camera as it is, steady or not: at the start of a live there is no scene to blink from.
     pub fn begin(&mut self, now_us: u64, settings: &Settings) {
         self.on = self.first(|input| input.is_flowing(now_us, settings));

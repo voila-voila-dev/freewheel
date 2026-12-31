@@ -27,18 +27,21 @@
 			"id": "subject",
 			"name": "Subject",
 			"kind": "text",
+			"byHand": true,
 			"start": "Welcome"
 		},
 		{
 			"id": "guest",
 			"name": "Guest",
 			"kind": "text",
+			"byHand": false,
 			"start": ""
 		},
 		{
 			"id": "guest-name",
 			"name": "Guest's name",
 			"kind": "text",
+			"byHand": false,
 			"start": ""
 		}
 	],

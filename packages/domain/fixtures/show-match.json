@@ -27,42 +27,49 @@
 			"id": "home-score",
 			"name": "Home",
 			"kind": "number",
+			"byHand": true,
 			"start": 0
 		},
 		{
 			"id": "away-score",
 			"name": "Away",
 			"kind": "number",
+			"byHand": true,
 			"start": 0
 		},
 		{
 			"id": "minute",
 			"name": "Minute",
 			"kind": "number",
+			"byHand": true,
 			"start": 0
 		},
 		{
 			"id": "player",
 			"name": "Player",
 			"kind": "text",
+			"byHand": false,
 			"start": ""
 		},
 		{
 			"id": "player-name",
 			"name": "Player's name",
 			"kind": "text",
+			"byHand": false,
 			"start": ""
 		},
 		{
 			"id": "player-photo",
 			"name": "Player's photo",
 			"kind": "file",
+			"byHand": false,
 			"start": null
 		},
 		{
 			"id": "player-sound",
 			"name": "Player's sound",
 			"kind": "file",
+			"byHand": false,
 			"start": null
 		}
 	],

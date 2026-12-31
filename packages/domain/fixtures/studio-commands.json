@@ -1,0 +1,13 @@
+[
+	{ "do": "start" },
+	{ "do": "choose", "output": "stream", "scene": "close" },
+	{ "do": "lock", "output": "stream", "locked": true },
+	{ "do": "lock", "output": "stream", "locked": false },
+	{ "do": "hide", "output": null, "private": true },
+	{ "do": "hide", "output": "stream", "private": false },
+	{ "do": "mute", "output": null, "muted": true },
+	{ "do": "set", "value": "player-name", "to": "Alex Durand" },
+	{ "do": "set", "value": "player-photo", "to": null },
+	{ "do": "event", "event": "goal", "said": { "player": "10" } },
+	{ "do": "stop" }
+]

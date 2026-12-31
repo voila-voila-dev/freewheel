@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 use freewheel_studio::config::{Config, ConfigError};
 use support::{folder, show_text};
 
-const GOOD: &str = r#"{"version":1,"show":"show.json","media":"media","state":"state.json",
+const GOOD: &str = r#"{"version":1,"show":"show.json","media":"media","state":"state.json","control":"control.sock",
 "inputs":[
  {"id":"first","listen":"127.0.0.1:5002","passphraseFile":null},
  {"id":"second","listen":"0.0.0.0:5003","passphraseFile":"passphrase"}],
@@ -44,6 +44,7 @@ fn a_whole_configuration_is_read() {
     let folder = written("whole");
     let config = read(&folder, GOOD).unwrap();
     assert_eq!(config.state, folder.join("state.json"));
+    assert_eq!(config.control, Some(folder.join("control.sock")));
     assert!(config.inputs[0].srt.passphrase.is_none());
     assert!(config.inputs[1].srt.passphrase.is_some());
     let output = &config.outputs[0];

@@ -2,9 +2,9 @@
 
 use std::sync::{Arc, MutexGuard};
 
-use studio::programme::{OnAir, SavedState, Settings, Studio};
+use studio::programme::{Command, OnAir, Refusal, SavedState, Settings, Studio};
 use studio::show::Show;
-use studio_composition::{Media, NotDrawnYet};
+use studio_composition::{Media, NotDrawnYet, Picture};
 use studio_encoding::EncodingSettings;
 use studio_input::playback::Player;
 use studio_input::video::Videos;
@@ -98,6 +98,39 @@ impl Engine {
         &self.studio
     }
 
+    /// Does what somebody asks. What it changes is on air from the next moment on.
+    ///
+    /// # Errors
+    /// [`Refusal`]; nothing changes then.
+    pub fn obey(
+        &mut self,
+        command: Command,
+        now_us: u64,
+        output: &mut dyn EngineOutput,
+    ) -> Result<(), Refusal> {
+        self.studio.obey(command, now_us)?;
+        // At once: another live may be asked for before the next moment, and must not go on with the
+        // encoders of this one.
+        if self.studio.on_air() != OnAir::Live {
+            self.end(output);
+        }
+        Ok(())
+    }
+
+    /// Gives the picture of each camera that is there, live or not, by its place in the show.
+    pub fn look_at_cameras(&self, now_us: u64, mut look: impl FnMut(usize, &Picture)) {
+        for (camera, through) in self.studio.cameras_there(now_us).enumerate() {
+            let way = through.and_then(|id| self.ways_in.iter().find(|way| way.id == *id));
+            if let Some(picture) = way
+                .map(WayIn::lock)
+                .as_ref()
+                .and_then(|player| player.last_played().picture)
+            {
+                look(camera, picture);
+            }
+        }
+    }
+
     /// Makes everything that is due, and says when to come back. An engine that was held up makes
     /// what it missed: what it gives always lasts as long as the live.
     ///
@@ -148,10 +181,9 @@ impl Engine {
         }
         if self.studio.next_moment(due_us).is_none() {
             self.next_look_us = due_us + rate.time_us(1);
-            if self.is_making && self.studio.on_air() != OnAir::Live {
-                self.is_making = false;
-                self.lines.iter_mut().for_each(OutputLine::end);
-                output.ended();
+            if self.studio.on_air() != OnAir::Live {
+                drop(players);
+                self.end(output);
             }
             return Ok(());
         }
@@ -171,5 +203,13 @@ impl Engine {
             line.make(&self.studio, &sources, output)?;
         }
         Ok(())
+    }
+
+    /// Ends the live that was being made, if one was.
+    fn end(&mut self, output: &mut dyn EngineOutput) {
+        if core::mem::take(&mut self.is_making) {
+            self.lines.iter_mut().for_each(OutputLine::end);
+            output.ended();
+        }
     }
 }

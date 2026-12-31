@@ -266,3 +266,24 @@ fn layers_can_be_anywhere() {
         }
     }
 }
+
+#[test]
+fn a_preview_is_the_same_picture_smaller() {
+    let mut picture = Picture::black(1920, 1080);
+    let half = 1920 * 540;
+    picture.planes_mut()[0][..half].fill(235);
+    let mut small = Picture::default();
+    picture.shrink_into(4, &mut small);
+    assert_eq!((small.width(), small.height()), (480, 270));
+    let luma = small.planes()[0];
+    assert_eq!((luma[0], luma[luma.len() - 1]), (235, 16));
+    assert!(small.planes()[1].iter().all(|sample| *sample == 128));
+    let jpeg = small.to_jpeg(60).unwrap();
+    assert!(jpeg.starts_with(&[0xff, 0xd8]) && jpeg.ends_with(&[0xff, 0xd9]));
+
+    // Sizes that do not divide, and nothing at all.
+    Picture::black(642, 358).shrink_into(4, &mut small);
+    assert_eq!((small.width(), small.height()), (160, 88));
+    Picture::black(2, 2).shrink_into(4, &mut small);
+    assert!(small.to_jpeg(60).is_err());
+}

@@ -2,7 +2,7 @@
 
 use std::io;
 use std::net::UdpSocket;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
@@ -10,7 +10,7 @@ use std::time::{Duration, Instant};
 use super::DecodingThread;
 use super::player_output::{PlayerOutput, lock};
 use crate::playback::Player;
-use crate::srt::{Secret, SrtListener, SrtSettings, serve};
+use crate::srt::{Secret, SrtEvent, SrtListener, SrtSettings, serve};
 
 /// Before a socket that failed is tried again.
 const TRY_AGAIN_AFTER: Duration = Duration::from_secs(1);
@@ -21,6 +21,7 @@ const TRY_AGAIN_AFTER: Duration = Duration::from_secs(1);
 #[derive(Debug)]
 pub struct CameraInput {
     player: Arc<Mutex<Player>>,
+    received_bytes: Arc<AtomicU64>,
     stop: Arc<AtomicBool>,
     receiving: Option<JoinHandle<()>>,
 }
@@ -37,6 +38,7 @@ impl CameraInput {
         began: Instant,
     ) -> io::Result<Self> {
         let player = Arc::new(Mutex::new(Player::new()));
+        let received_bytes = Arc::new(AtomicU64::new(0));
         let stop = Arc::new(AtomicBool::new(false));
         let mut listener = SrtListener::new(Instant::now(), settings, secret);
         let mut decoding = DecodingThread::start({
@@ -50,9 +52,13 @@ impl CameraInput {
         })?;
         let receiving = thread::Builder::new().name("camera".to_owned()).spawn({
             let stop = Arc::clone(&stop);
+            let received_bytes = Arc::clone(&received_bytes);
             move || {
                 while !stop.load(Ordering::Relaxed) {
                     let served = serve(&socket, &mut listener, &stop, &mut |event| {
+                        if let SrtEvent::Bytes(bytes) = &event {
+                            received_bytes.fetch_add(bytes.len() as u64, Ordering::Relaxed);
+                        }
                         decoding.receive(Instant::now(), event);
                     });
                     if served.is_err() {
@@ -63,6 +69,7 @@ impl CameraInput {
         })?;
         Ok(Self {
             player,
+            received_bytes,
             stop,
             receiving: Some(receiving),
         })
@@ -74,7 +81,13 @@ impl CameraInput {
         lock(&self.player)
     }
 
-    /// The same, to keep.
+    /// Bytes of video and sound it gave since the beginning.
+    #[must_use]
+    pub fn received_bytes(&self) -> u64 {
+        self.received_bytes.load(Ordering::Relaxed)
+    }
+
+    /// The same as [`player`](Self::player), to keep.
     #[must_use]
     pub fn shared_player(&self) -> Arc<Mutex<Player>> {
         Arc::clone(&self.player)

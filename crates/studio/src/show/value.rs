@@ -38,6 +38,8 @@ pub struct ValueSlot {
     pub id: Id,
     /// What people call it.
     pub name: String,
+    /// People change it from the control room, not only programs.
+    pub by_hand: bool,
     /// What it holds until somebody or something changes it. It also says its kind.
     pub start: Value,
 }
@@ -133,6 +135,7 @@ impl ValueSlot {
         let slot = Self {
             id: Id::read(&mut fields, "id")?,
             name: fields.text("name")?,
+            by_hand: fields.boolean("byHand")?,
             start: Value::read(kind, fields.take("start")?, &fields.path("start"))?,
         };
         fields.finish()?;
@@ -144,6 +147,7 @@ impl ValueSlot {
             ("id", Json::text(self.id.as_str())),
             ("name", Json::text(&self.name)),
             ("kind", Json::text(self.start.kind().name())),
+            ("byHand", Json::Boolean(self.by_hand)),
             ("start", self.start.to_json()),
         ])
     }

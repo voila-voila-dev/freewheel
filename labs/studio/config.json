@@ -3,6 +3,7 @@
 	"show": "show.json",
 	"media": "media",
 	"state": "state.json",
+	"control": null,
 	"inputs": [
 		{
 			"id": "freewheel",

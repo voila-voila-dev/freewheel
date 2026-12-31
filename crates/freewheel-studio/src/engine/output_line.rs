@@ -69,6 +69,7 @@ impl OutputLine {
         self.mixer
             .mix(studio.show(), number, wanted, sources, &mut self.mixed);
         let picture = self.compositor.compose(studio, number, wanted, sources);
+        output.made(self.index, picture);
         encoder.encode(picture.bytes(), &self.mixed, |encoded| {
             output.encoded(self.index, &encoded);
         })

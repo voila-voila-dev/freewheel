@@ -6,7 +6,12 @@ const MOST_NUMBER = 1e12;
 
 export const ValueNumber = between(-MOST_NUMBER, MOST_NUMBER);
 
-const slot = { id: Id, name: Schema.String };
+const slot = {
+	id: Id,
+	name: Schema.String,
+	/** People change it from the control room, not only programs. */
+	byHand: Schema.Boolean,
+};
 
 /** A named value, given from outside and shown by layers; `start` is what it holds at first. */
 export const ValueSlot = Schema.Union([

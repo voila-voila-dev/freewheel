@@ -22,30 +22,35 @@
 			"id": "count",
 			"name": "Count",
 			"kind": "number",
+			"byHand": false,
 			"start": -1.5
 		},
 		{
 			"id": "label",
 			"name": "Label",
 			"kind": "text",
+			"byHand": true,
 			"start": "Hello \"from\" the\nroad \\ é 🚲"
 		},
 		{
 			"id": "photo",
 			"name": "Photo",
 			"kind": "file",
+			"byHand": false,
 			"start": null
 		},
 		{
 			"id": "jingle",
 			"name": "Jingle",
 			"kind": "file",
+			"byHand": false,
 			"start": "default.flac"
 		},
 		{
 			"id": "who",
 			"name": "Who",
 			"kind": "text",
+			"byHand": false,
 			"start": ""
 		}
 	],
