@@ -102,9 +102,11 @@ fn run(config: &Path) -> Result<core::convert::Infallible, Box<dyn Error>> {
             Duration::ZERO
         };
         report.late(late);
+        // The time the next picture is for: late, it is not now.
+        let moment_us = now_us - u64::try_from(late.as_micros())?;
 
         for asked in control.iter().flat_map(Control::asked) {
-            let done = engine.obey(asked.command.clone(), now_us, &mut on_air);
+            let done = engine.obey(asked.command.clone(), moment_us, &mut on_air);
             asked.answer(&done);
             // A crash must not take back what a person asked, *Private* least of all.
             kept = None;
@@ -116,7 +118,7 @@ fn run(config: &Path) -> Result<core::convert::Infallible, Box<dyn Error>> {
             output: &mut on_air,
             previews: previews.as_ref(),
         };
-        due = Duration::from_micros(engine.advance(now_us, &mut watched)?);
+        due = Duration::from_micros(engine.step(now_us, &mut watched)?);
         if let (true, Some(previews)) = (is_watched, &previews) {
             engine.look_at_cameras(now_us, |camera, picture| previews.camera(camera, picture));
         }

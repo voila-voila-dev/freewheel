@@ -250,6 +250,28 @@ fn what_is_asked_is_on_air_at_the_next_picture() {
     assert_eq!(shown.scene.as_str(), "private");
 }
 
+/// Late, it still has old pictures to make: none of them may show what somebody just hid.
+#[test]
+fn private_does_not_wait_until_an_engine_held_up_has_caught_up() {
+    let mut run = Run::new("held-up-private", None);
+    run.go_on(3, &[0]);
+    let due_us = run.engine.studio().next_due_us().unwrap();
+    let now_us = due_us + 3_000_000;
+    run.engine.step(now_us, &mut run.viewer).unwrap();
+    let hide = Command::Hide {
+        output: None,
+        private: true,
+    };
+    run.engine.obey(hide, due_us, &mut run.viewer).unwrap();
+    let mut made = 0;
+    while run.engine.step(now_us, &mut run.viewer).unwrap() <= now_us {
+        let shown = &run.engine.studio().moment().outputs[0].shown;
+        assert_eq!(shown.scene.as_str(), "private");
+        made += 1;
+    }
+    assert!(made > 2 * RATE, "{made} pictures were missed");
+}
+
 #[test]
 fn a_live_stopped_then_started_at_once_is_another_one() {
     let mut run = Run::new("again", None);

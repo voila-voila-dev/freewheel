@@ -98,7 +98,8 @@ impl Engine {
         &self.studio
     }
 
-    /// Does what somebody asks. What it changes is on air from the next moment on.
+    /// Does what somebody asks. What it changes is on air from the next moment on; `now_us` is that moment's time, even
+    /// when the engine is late.
     ///
     /// # Errors
     /// [`Refusal`]; nothing changes then.
@@ -142,15 +143,31 @@ impl Engine {
         output: &mut dyn EngineOutput,
     ) -> Result<u64, EngineError> {
         loop {
-            let due_us = self
-                .studio
-                .next_due_us()
-                .unwrap_or_else(|| self.next_look_us.max(now_us));
+            let due_us = self.step(now_us, output)?;
             if due_us > now_us {
                 return Ok(due_us);
             }
-            self.go_through(due_us, output)?;
         }
+    }
+
+    /// Makes the first thing that is due, if one is, and says when the next is: before `now_us` if the engine was held
+    /// up. What people ask is to be obeyed between two steps: *Private* must not wait until all that was missed is made.
+    ///
+    /// # Errors
+    /// [`EngineError`]: this engine is of no more use.
+    pub fn step(&mut self, now_us: u64, output: &mut dyn EngineOutput) -> Result<u64, EngineError> {
+        let due_us = self.next_due_us(now_us);
+        if due_us > now_us {
+            return Ok(due_us);
+        }
+        self.go_through(due_us, output)?;
+        Ok(self.next_due_us(now_us))
+    }
+
+    fn next_due_us(&self, now_us: u64) -> u64 {
+        self.studio
+            .next_due_us()
+            .unwrap_or_else(|| self.next_look_us.max(now_us))
     }
 
     /// One moment, or one look at the cameras.
