@@ -12,6 +12,6 @@ For people who build and run freewheel. Users start with [`../guide/`](../guide/
 | [testing.md](testing.md) | Testing strategy: every piece of hardware has a stand-in |
 | [roadmap.md](roadmap.md) | Milestones and what "done" means for each |
 | [decisions.md](decisions.md) | Every decision, dated, newest last |
-| [protocol/](protocol/) | Wire formats: our transport, SRTLA compatibility |
+| [protocol/](protocol/) | Wire formats: our transport, SRTLA compatibility, telemetry |
 | [plans/](plans/) | Handoffs: the plan of the next step, for whoever takes it |
 | [research/](research/) | Background studies, synthesis first |

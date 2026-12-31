@@ -1,0 +1,36 @@
+{
+	"connection": "connected",
+	"upload": "uploading",
+	"safe_recordings": 1,
+	"total_recordings": 3,
+	"safe_bytes": 6000000000,
+	"total_bytes": 18000000000,
+	"rate_bps": 12800000,
+	"remaining_s": 7500,
+	"recordings": [
+		{
+			"id": "a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5",
+			"name": "morning.ts",
+			"bytes": 4000000000,
+			"safe_bytes": 4000000000,
+			"safe": true,
+			"unreadable": false
+		},
+		{
+			"id": "0102030405060708090a0b0c0d0e0f10",
+			"name": "col d'été \"2\".ts",
+			"bytes": 8000000000,
+			"safe_bytes": 2000000000,
+			"safe": false,
+			"unreadable": false
+		},
+		{
+			"id": null,
+			"name": "evening.ts",
+			"bytes": 6000000000,
+			"safe_bytes": 0,
+			"safe": false,
+			"unreadable": true
+		}
+	]
+}

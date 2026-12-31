@@ -1,6 +1,6 @@
 /**
  * Store-and-forward outbox for telemetry: nothing is lost while offline.
- * Pure model: persistence (SQLite) and transport live in adapters.
+ * Pure model: the box keeps it in SQLite, which must behave as this does.
  */
 
 export interface OutboxEntry<A> {

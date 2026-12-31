@@ -8,6 +8,7 @@ Every physical part has a stand-in that runs on a laptop and in CI.
 | Upstream behaviour | Original C `srtla_send` / `srtla_rec` built from pinned forks, run in `labs/srtla-capture/` over 35 network scenarios (namespaces + `tc netem`), one characterisation test each in `crates/packet-capture/tests/lab/`; `RECEIVER=freewheel` swaps in our receiver, `SENDER=freewheel` our sender, and the same tests judge them | CI `srtla-lab`, `interop` and `interop-sender` jobs |
 | The whole live, from the box to a platform | ffmpeg films and ffmpeg stands for the platform, over the same emulated links (`labs/studio/`) | CI `studio` job |
 | The separate storage of the recordings (a Hetzner Storage Box) | OpenSSH in a container, on port 23, keys only, SFTP and the few commands Hetzner allows, no shell; a storage in memory that fails as told for the tests (`labs/archive/`, `crates/recording-archive/tests`) | CI `archive` and `rust` jobs |
+| The box's telemetry, over days of bad networks | The real agent and server in two network namespaces, cut, slowed and killed; a script gives the points (`labs/telemetry/`) | CI `telemetry` job |
 | Camera (UVC MJPEG) | GStreamer `videotestsrc` → `jpegenc`; `v4l2loopback` device on Linux | encoder tests |
 | Hardware encoder (MPP) | Software `x265enc` in CI, MPP only in on-board tests | encoder tests |
 | Modems, SIM, signal | Fake `ModemManager` / `NetworkManager` adapters behind ports | `apps/agent` tests |
