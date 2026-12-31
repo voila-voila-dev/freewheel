@@ -13,9 +13,13 @@ use std::process::{Child, Command, Stdio};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use freewheel_studio::control::{Control, StateMessage, StateReport};
+use freewheel_studio::control::{Control, InputRate, StateMessage, StateReport};
+use freewheel_studio::on_air::PlatformStatus;
+use studio::Id;
 use studio::json::{Fields, Json, parse};
 use studio::programme::{Settings, Studio};
+use studio::show::Show;
+use studio_platforms::{DestinationStatus, SendingState};
 use support::{folder, show, show_text};
 
 const CONFIG: &str = r#"{"version":1,"show":"show.json","media":".","state":"state.json","control":"control.sock",
@@ -216,6 +220,59 @@ fn previews_are_made_only_while_somebody_looks() {
     assert!((4..=10).contains(&seen), "{seen} previews in 2 s");
     previews(&mut caller, 2500);
     assert_eq!(previews(&mut caller, 1500), 0);
+}
+
+/// The control room's tests read the same file: what the studio says is what they understand.
+#[test]
+fn what_it_says_is_what_the_control_room_reads() {
+    let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../packages/domain/fixtures");
+    let read = |name: &str| std::fs::read_to_string(fixtures.join(name)).unwrap();
+    let show = Show::parse(&read("show-match.json")).unwrap();
+    let mut studio = Studio::new(show, Settings::default());
+    let path = folder("fixture").join("control.sock");
+    let control = Control::listen(&path, studio.show()).unwrap();
+    let mut caller = Caller {
+        stream: UnixStream::connect(&path).unwrap(),
+    };
+    caller.hear_of("show");
+    studio.start(0);
+    let id = |text: &str| Id::new(text).unwrap();
+    studio.lock(&id("giant-screen"), true).unwrap();
+    studio.mute(Some(&id("stream")), true).unwrap();
+    let live_us = 8_050_000_000;
+    studio.picture(&id("wide"), live_us).unwrap();
+    let platform = |name, state| PlatformStatus {
+        output: 0,
+        name,
+        status: Some(DestinationStatus {
+            state,
+            sent_bytes: 0,
+            lost_pictures: 0,
+            interruptions: 0,
+        }),
+    };
+    StateMessage::default().follow(
+        &control,
+        &StateReport {
+            studio: &studio,
+            now_us: live_us,
+            inputs: &[InputRate {
+                input: id("wide"),
+                bps: 3_120_000,
+            }],
+            platforms: vec![
+                platform("YouTube", SendingState::Accepted),
+                platform("Twitch", SendingState::Connecting),
+            ],
+            late_us: 21_000,
+        },
+    );
+    let mut heard = caller.hear_of("state");
+    let said = Json::object([
+        ("state", heard.take("state").unwrap()),
+        ("figures", heard.take("figures").unwrap()),
+    ]);
+    assert_eq!(said, parse(&read("studio-news.json")).unwrap(), "{said}");
 }
 
 #[test]

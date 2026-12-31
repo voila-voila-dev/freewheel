@@ -1,0 +1,78 @@
+{
+	"state": {
+		"onAir": "live",
+		"cameras": [
+			{
+				"id": "wide",
+				"through": "wide"
+			},
+			{
+				"id": "close",
+				"through": null
+			},
+			{
+				"id": "bench",
+				"through": null
+			}
+		],
+		"outputs": [
+			{
+				"id": "stream",
+				"shown": "back-soon",
+				"chosen": "wide",
+				"private": false,
+				"locked": false,
+				"muted": true
+			},
+			{
+				"id": "giant-screen",
+				"shown": "board",
+				"chosen": "board",
+				"private": false,
+				"locked": true,
+				"muted": false
+			},
+			{
+				"id": "bar",
+				"shown": "back-soon",
+				"chosen": null,
+				"private": false,
+				"locked": false,
+				"muted": false
+			}
+		],
+		"values": {
+			"home-score": 0,
+			"away-score": 0,
+			"minute": 0,
+			"player": "",
+			"player-name": "",
+			"player-photo": null,
+			"player-sound": null
+		},
+		"platforms": [
+			{
+				"output": "stream",
+				"name": "YouTube",
+				"state": "accepted",
+				"problem": null
+			},
+			{
+				"output": "stream",
+				"name": "Twitch",
+				"state": "connecting",
+				"problem": null
+			}
+		]
+	},
+	"figures": {
+		"liveMs": 8050000,
+		"lateMs": 21,
+		"inputs": [
+			{
+				"id": "wide",
+				"bps": 3120000
+			}
+		]
+	}
+}

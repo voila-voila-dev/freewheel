@@ -1,0 +1,26 @@
+{
+	"name": "@freewheel/at-a-glance",
+	"description": "Where the live, the recordings and the server stand, in plain words: the same on a page and in a terminal",
+	"private": true,
+	"type": "module",
+	"imports": {
+		"#*": "./src/*",
+		"#messages/*": "./messages/*"
+	},
+	"exports": {
+		"./*": "./src/*.ts"
+	},
+	"scripts": {
+		"check": "biome check",
+		"check-types": "tsc --noEmit",
+		"test": "bun test"
+	},
+	"dependencies": {
+		"@freewheel/domain": "workspace:*"
+	},
+	"devDependencies": {
+		"@freewheel/typescript-config": "workspace:*",
+		"@types/bun": "catalog:",
+		"typescript": "catalog:"
+	}
+}
