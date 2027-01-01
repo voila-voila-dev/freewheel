@@ -7,3 +7,5 @@ dist/
 bench/results.json
 bench/srtla-results.json
 bench/transport-results.json
+.build/
+xcuserdata/

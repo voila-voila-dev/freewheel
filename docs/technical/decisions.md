@@ -114,6 +114,8 @@ One line per decision, newest last. A third-party dependency needs an entry here
 - 2026-12-31 — The control room is for the owner's devices, by their addresses in the tunnel, with `Host` and `Origin` checked (M2 step 9). No password until the moderators' page, over HTTPS (step 10).
 - 2026-12-31 — Sentences said both by the page and by `freewheel-server status` are in `packages/at-a-glance`, in English and French (M2 step 9).
 - 2026-12-31 — Twitch, read on its help pages (M2 step 9): [streaming elsewhere at the same time](https://help.twitch.tv/s/article/simulcasting-guidelines) is allowed, if Twitch's picture is no worse than the others' and nothing on Twitch sends viewers to them. So: one encoding for both, as now, and no link to YouTube in a scene. [It recommends](https://help.twitch.tv/s/article/broadcasting-guidelines) 6 Mbit/s for 1080p60 and 4.5 for 1080p30, a key picture every 2 s, 160 kbit/s of sound at most, 48 h at most; our 6 Mbit/s in 1080p30 is above its advice for that size, and step 12 tries it for real.
+- 2027-01-01 — The owner's control room is a native iOS app, before M9 (Emilien): one action per screen, more screens and flows, in the style of the Tries app's kit but drawn natively (`ios-app.md`). SwiftUI, iOS 18 and later, no third-party package. The page stays for computers and moderators. The scenes' final look waits: it can change at any time.
+- 2027-01-01 — *Private* breaks the rule of one action per screen, on purpose: one touch from every screen during a live.
 
 ## Open
 

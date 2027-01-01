@@ -33,6 +33,12 @@ Code is read far more than it is written. Everything here aims at reading it onc
 - No `unwrap`, `expect` or `panic!` outside tests: errors are values.
 - Hot paths allocate nothing per packet (checked by `crates/benchmarks/tests/zero_allocations.rs`).
 
+## Swift
+
+- No third-party package. Swift 6, warnings are errors.
+- What has no screen is in `FreewheelKit`, tested on a Mac; screens only draw it and ask.
+- Every word comes from `Localizable.xcstrings`, by its symbol.
+
 ## Checks
 
 `bun run check`, `bun run check-types`, `bun run test`,
