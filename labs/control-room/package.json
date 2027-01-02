@@ -8,6 +8,7 @@
 	},
 	"scripts": {
 		"start": "bun src/index.ts",
+		"app": "bun src/app.ts",
 		"check": "biome check",
 		"check-types": "tsc --noEmit"
 	},

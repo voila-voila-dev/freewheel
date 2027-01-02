@@ -181,7 +181,14 @@ export const tellOfRecordings = async (): Promise<void> => {
 		total_bytes: 30e9,
 		rate_bps: 12_800_000,
 		remaining_s: 7500,
-		recordings: [],
+		recordings: [7.2e9, 6.1e9, 4.7e9, 8.3e9, 3.7e9].map((bytes, index) => ({
+			id: null,
+			name: `2026-12-${27 + index}.fwr`,
+			bytes,
+			safe_bytes: index < 3 ? bytes : 0,
+			safe: index < 3,
+			unreadable: false,
+		})),
 	};
 	const response = await fetch(`${PAGE}/telemetry/status`, {
 		method: "PUT",

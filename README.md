@@ -41,6 +41,7 @@ live studio. Written from scratch, wire-compatible with [BELABOX](https://github
 | `apps/agent` | On-board agent (Bun + Effect, one ARM64 executable): keeps the telemetry until the server has it; network, modems, live supervisor and tunnel come with M5 | `belaUI` |
 | `apps/server` | Own server (Bun + Effect): telemetry, where all of it stands, the control room; bets and replays later | BELABOX cloud |
 | `apps/web` | TanStack Router + Effect: the box's control panel and the server dashboard | belaUI front |
+| `apps/ios` | The live in the owner's hands: SwiftUI, one action per screen | — |
 | `apps/freewheel.voila.dev` | The site, [freewheel.voila.dev](https://freewheel.voila.dev): docs (this `docs/` folder), demos, benchmark. Its own install | — |
 | `packages/at-a-glance` | Where the live, the recordings and the server stand, in plain words, in English and French | — |
 | `packages/domain` | Pure domain shared by every app (DDD, Effect Schema): telemetry outbox, positions… | — |

@@ -400,6 +400,29 @@ jobs:
             .cache/control-room/report.txt
             .cache/control-room/pictures/
 
+  ios:
+    # The iOS app: what it knows, then a whole live on a simulated iPhone with the real server and studio. No camera:
+    # Homebrew's ffmpeg does not speak SRT.
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.5.0
+      - run: swift test --package-path apps/ios/FreewheelKit
+      - run: brew install ffmpeg
+      - run: bun install --frozen-lockfile
+      - run: bun run --filter @freewheel/control-room-lab app --camera none
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios
+          path: |
+            .cache/control-room/*.log
+            .cache/control-room/report.txt
+            .cache/control-room/pictures/
+
   codec-bench:
     # What the studio's video would cost (M2 step 1): its decoders, libx264's presets,
     # a scene of four layers. On x64, like the server, and on ARM64. A measure, but for the last

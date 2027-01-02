@@ -47,6 +47,7 @@ export const docsNav: NavGroup[] = [
 				href: "/docs/technical/protocol/studio-control",
 				label: "Holding the studio",
 			},
+			{ href: "/docs/technical/ios-app", label: "The iOS app" },
 		],
 	},
 	{
