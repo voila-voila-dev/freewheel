@@ -6,11 +6,14 @@ struct ScreenLayout<Content: View, Actions: View>: View {
     @ViewBuilder let actions: Actions
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: Space.xl) { content }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, Space.lg)
-                .padding(.vertical, Space.md)
+        ScrollViewReader { scroller in
+            ScrollView {
+                VStack(alignment: .leading, spacing: Space.xl) { content }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, Space.lg)
+                    .padding(.vertical, Space.md)
+            }
+            .environment(\.scroller, scroller)
         }
         .scrollDismissesKeyboard(.interactively)
         .background(Palette.background)
@@ -26,6 +29,11 @@ struct ScreenLayout<Content: View, Actions: View>: View {
             }
         }
     }
+}
+
+extension EnvironmentValues {
+    /// Brings a part of the screen into sight.
+    @Entry var scroller: ScrollViewProxy?
 }
 
 extension ScreenLayout where Actions == EmptyView {

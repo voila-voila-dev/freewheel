@@ -11,15 +11,20 @@ struct RecordingListScreen: View {
         ScrollView {
             // There may be hundreds of them.
             LazyVStack(spacing: 0) {
-                ForEach(store.room.box(boxID)?.upload?.recordings ?? []) { recording in
+                let recordings = store.room.box(boxID)?.upload?.recordings ?? []
+                ForEach(recordings) { recording in
+                    if recording.id != recordings.first?.id {
+                        Palette.border.frame(height: 1).padding(.leading, Space.lg)
+                    }
                     NavigationLink(value: RecordingsRoute.recording(recording.id, box: boxID)) {
                         RowLabel(
-                            symbol: "film", title: Text(recording.name), value: Text(recording.word),
+                            symbol: "film", title: Text(recording.title), value: Text(recording.word),
                             valueTone: recording.tone)
                     }
-                    Palette.border.frame(height: 1).padding(.leading, Space.lg)
                 }
             }
+            .cardSurface()
+            .padding(Space.lg)
         }
         .buttonStyle(.plain)
         .background(Palette.background)
@@ -40,7 +45,7 @@ struct RecordingScreen: View {
         if let recording = store.room.box(boxID)?.upload?.recordings.first(where: { $0.id == recordingID }) {
             ScreenLayout {
                 StatusBadge(label: recording.word, tone: recording.tone)
-                Headline(title: Text(recording.name), why: Text(recording.explanation))
+                Headline(title: Text(recording.title), why: Text(recording.explanation))
                 RowGroup {
                     RowLabel(symbol: "scalemass", title: Text(.size), value: Text(Amount.size(recording.bytes)), end: .none)
                     RowLabel(
@@ -55,6 +60,9 @@ struct RecordingScreen: View {
 }
 
 extension Recording {
+    /// Its name without what only a computer needs.
+    fileprivate var title: String { name.hasSuffix(".fwr") ? String(name.dropLast(4)) : name }
+
     fileprivate var word: LocalizedStringResource {
         isUnreadable ? .unreadable : isSafe ? .safe : safeBytes > 0 ? .uploading : .toSend
     }

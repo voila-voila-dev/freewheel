@@ -86,7 +86,6 @@ private struct TextEditor: View {
     ) -> some View {
         let command = StudioCommand.set(value: slot.id, to: held)
         return ActionButton(label: label, emphasis: emphasis, isBusy: store.asked.contains(command)) {
-            isWriting = false
             Task {
                 if await store.ask(command) { navigation.goToLive(saying: said) }
             }

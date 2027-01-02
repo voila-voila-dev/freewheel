@@ -28,12 +28,17 @@ const { values: options } = parseArgs({
 		camera: { type: "string" },
 		language: { type: "string", default: "en" },
 		model: { type: "string", default: "iPhone 17" },
+		/** `light` or `dark`. */
+		appearance: { type: "string", default: "light" },
+		/** As `xcrun simctl ui <phone> content_size` names them. */
+		text: { type: "string", default: "large" },
 	},
 });
 const showPath =
 	options.show ?? join(ROOT, "packages/domain/fixtures/show-bike.json");
 const show: {
 	scenes: ReadonlyArray<{ id: string; name: string }>;
+	events: ReadonlyArray<{ id: string; name: string }>;
 	outputs: ReadonlyArray<{
 		id: string;
 		scenes: { first: string; waiting: string; private: string };
@@ -46,6 +51,8 @@ const second = show.scenes.find(
 	({ id }) => ![first, waiting, hidden].includes(id),
 );
 if (second === undefined) throw new Error("a show with nothing to choose");
+const [event] = show.events;
+if (event === undefined) throw new Error("a show where nothing happens");
 const hasCamera = options.camera !== "none";
 
 let failures = 0;
@@ -80,6 +87,8 @@ const makePhone = async (): Promise<string> => {
 		.text();
 	const phone = made.trim();
 	await Bun.$`xcrun simctl bootstatus ${phone} -b`.quiet();
+	await Bun.$`xcrun simctl ui ${phone} appearance ${options.appearance}`.quiet();
+	await Bun.$`xcrun simctl ui ${phone} content_size ${options.text}`.quiet();
 	await Bun.$`xcrun simctl status_bar ${phone} override --time 9:41 --batteryLevel 100 --batteryState charged`.quiet();
 	return phone;
 };
@@ -136,6 +145,7 @@ const scenario = async (phone: string) => {
 		TEST_RUNNER_FREEWHEEL_SERVER: new URL(PAGE).host,
 		TEST_RUNNER_FREEWHEEL_LANGUAGE: options.language,
 		TEST_RUNNER_FREEWHEEL_PICTURES: PICTURES,
+		TEST_RUNNER_FREEWHEEL_EVENT: event.name,
 		TEST_RUNNER_FREEWHEEL_SCENE: second.name,
 		TEST_RUNNER_FREEWHEEL_TEXT:
 			options.language === "fr" ? "Pause au col" : "Coffee at the pass",
@@ -145,7 +155,16 @@ const scenario = async (phone: string) => {
 	const said = studioSaid(beganMs).map(({ what }) => what);
 	const shows = (scene: string) => `output ${output.id} shows ${scene}`;
 	const times = (what: string) => said.filter((one) => one === what).length;
-	check("the studio showed the scene chosen", times(shows(second.id)) >= 1);
+	const kept: { outputs: ReadonlyArray<{ chosen: string }> } = await Bun.file(
+		join(ROOT, ".cache/control-room/state.json"),
+	).json();
+	check(
+		// Without a camera the waiting scene stays, and the choice is kept for its return.
+		"the studio took the scene chosen",
+		hasCamera
+			? times(shows(second.id)) >= 1
+			: kept.outputs.some(({ chosen }) => chosen === second.id),
+	);
 	check(
 		"it hid the camera twice: from the live, and from another screen",
 		times(shows(hidden)) === 2,

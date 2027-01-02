@@ -19,12 +19,19 @@ struct AddressScreen: View {
                 .autocorrectionDisabled()
                 .submitLabel(.continue)
                 .focused($isTyping)
-                .onSubmit { address.map(goOn) }
+                .onSubmit(check)
         } actions: {
-            ActionButton(label: .carryOn) { address.map(goOn) }.disabled(address == nil)
+            ActionButton(label: .carryOn, act: check).disabled(address == nil)
         }
         .navigationBarTitleDisplayMode(.inline)
-        .onAppear { isTyping = true }
+        // Coming back to correct it, the address is shown whole first: asked for during that movement, the keyboard would
+        // cover the field and the button.
+        .onAppear { isTyping = typed.isEmpty }
+    }
+
+    private func check() {
+        guard let address else { return }
+        goOn(address)
     }
 
     private var address: ServerAddress? { ServerAddress(typed: typed) }

@@ -15,7 +15,10 @@ struct ActionButton: View {
     @Environment(\.isEnabled) private var isEnabled
 
     var body: some View {
-        Button(action: act) {
+        Button {
+            closeKeyboard()
+            act()
+        } label: {
             Text(label)
                 .font(.body.weight(.semibold))
                 .multilineTextAlignment(.center)
@@ -37,6 +40,11 @@ struct ActionButton: View {
         .opacity(isEnabled ? 1 : 0.45)
         .allowsHitTesting(!isBusy)
         .accessibilityIdentifier(label.key)
+    }
+
+    /// Left open, it would come back with the screen when somebody goes back to it, over this very button.
+    private func closeKeyboard() {
+        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
     }
 
     private var ink: Color {

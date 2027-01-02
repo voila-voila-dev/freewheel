@@ -15,10 +15,16 @@ struct RowGroup<Content: View>: View {
                         row
                     }
                 }
-                .background(Palette.card, in: .rect(cornerRadius: Radius.surface))
-                .overlay { RoundedRectangle(cornerRadius: Radius.surface).strokeBorder(Palette.border) }
+                .cardSurface()
             }
         }
+    }
+}
+
+extension View {
+    func cardSurface() -> some View {
+        background(Palette.card, in: .rect(cornerRadius: Radius.surface))
+            .overlay { RoundedRectangle(cornerRadius: Radius.surface).strokeBorder(Palette.border) }
     }
 }
 

@@ -9,6 +9,7 @@ final class ControlRoomTests: XCTestCase {
         let pictures: String?
         let scene: String
         let text: String
+        let event: String
 
         init() throws {
             let environment = ProcessInfo.processInfo.environment
@@ -20,6 +21,7 @@ final class ControlRoomTests: XCTestCase {
             pictures = environment["FREEWHEEL_PICTURES"]
             scene = try read("SCENE")
             text = try read("TEXT")
+            event = try read("EVENT")
         }
     }
 
@@ -41,6 +43,7 @@ final class ControlRoomTests: XCTestCase {
 
         try changeScene(phone, lab)
         try write(phone, lab)
+        try sayWhatHappens(phone, lab)
         try cutSound(phone)
         try hideAndComeBack(phone)
         try lookAround(phone)
@@ -66,6 +69,7 @@ extension ControlRoomTests {
         phone.see("tryAgain")
         try phone.picture("unreachable")
         phone.goBack()
+        try phone.picture("address-again")
         phone.app.textFields.firstMatch.tap()
         let typed = phone.app.textFields.firstMatch.value as? String ?? ""
         phone.app.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: typed.count))
@@ -120,6 +124,23 @@ extension ControlRoomTests {
         try phone.picture("text-on-air")
         phone.touch(row: "onScreenText")
         phone.touch("clearScreen")
+    }
+
+    private func sayWhatHappens(_ phone: Phone, _ lab: Lab) throws {
+        phone.touch(row: "whatHappens")
+        try phone.picture("events")
+        phone.touch(rowNamed: lab.event)
+        phone.write(lab.text)
+        try phone.picture("event-1")
+        phone.touch("carryOn")
+        phone.see("sendEvent")
+        // What was said is still there.
+        phone.goBack()
+        phone.touch("carryOn")
+        phone.see("sendEvent")
+        try phone.picture("event-2")
+        phone.touch("sendEvent")
+        phone.see("goPrivate")
     }
 
     private func cutSound(_ phone: Phone) throws {

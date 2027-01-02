@@ -64,7 +64,7 @@ struct StartConfirmScreen: View {
                 }
             }
         } actions: {
-            ActionButton(label: .startLive, tone: .danger, isBusy: store.asked.contains(.start)) {
+            ActionButton(label: .startLive, isBusy: store.asked.contains(.start)) {
                 Task {
                     if await store.ask(.start) { navigation.live = [.started] }
                 }

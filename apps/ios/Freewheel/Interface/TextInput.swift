@@ -7,6 +7,8 @@ struct TextInput: View {
     @Binding var text: String
 
     @FocusState private var isFocused: Bool
+    @Environment(\.scroller) private var scroller
+    @Namespace private var field
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.sm) {
@@ -21,6 +23,11 @@ struct TextInput: View {
                     RoundedRectangle(cornerRadius: Radius.tile)
                         .strokeBorder(isFocused ? Palette.foreground : Palette.edge, lineWidth: 2)
                 }
+        }
+        .id(field)
+        // With large text on a small phone, the keyboard would hide what is being written.
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidShowNotification)) { _ in
+            if isFocused { withAnimation { scroller?.scrollTo(field, anchor: .bottom) } }
         }
     }
 }

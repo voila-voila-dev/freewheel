@@ -10,7 +10,7 @@ enum Amount {
     }
 
     static func size(_ bytes: Int64) -> String {
-        bytes.formatted(.byteCount(style: .file))
+        bytes.formatted(.byteCount(style: .file, spellsOutZero: false))
     }
 
     /// `3.1 Mbit/s`, the same letters in every language.
